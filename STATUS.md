@@ -35,13 +35,13 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | Wave | Plan | Branch | PR | State |
 | --- | --- | --- | --- | --- |
 | 1 | 01 foundation | `feat/01_foundation` | #1 | merged; checks/01 green on develop |
-| 2 | 02a data | `feat/02a_data_layer` | - | not started |
-| 2 | 02b features | `feat/02b_features_strategies` | - | not started |
-| 2 | 02c backtest | `feat/02c_backtest_engine` | - | not started |
-| 2 | 02d risk | `feat/02d_risk_layer` | - | not started |
-| 2 | 02e adapters | `feat/02e_execution_adapters` | - | not started |
-| 2 | 02f notify | `feat/02f_notify_telegram` | - | not started |
-| 2 | 02g ledger | `feat/02g_run_ledger` | - | not started |
+| 2 | 02a data | `feat/02a_data_layer` | - | lane agent running |
+| 2 | 02b features | `feat/02b_features_strategies` | - | lane agent running |
+| 2 | 02c backtest | `feat/02c_backtest_engine` | - | lane agent running |
+| 2 | 02d risk | `feat/02d_risk_layer` | - | lane agent running |
+| 2 | 02e adapters | `feat/02e_execution_adapters` | - | lane agent running |
+| 2 | 02f notify | `feat/02f_notify_telegram` | - | lane agent running |
+| 2 | 02g ledger | `feat/02g_run_ledger` | - | lane agent running |
 | 3 | 03a validation | `feat/03a_validation` | - | not started |
 | 3 | 03b live | `feat/03b_live_loop` | - | not started |
 | 3 | 03c report | `feat/03c_html_report` | - | not started |
