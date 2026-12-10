@@ -1,4 +1,7 @@
-"""``boll_revert``: buy below the lower Bollinger band with low RSI; exit at mid band or after N bars."""
+"""``boll_revert``: buy below the lower Bollinger band with low RSI.
+
+Exit at the mid band or after N bars.
+"""
 
 from __future__ import annotations
 
@@ -33,7 +36,8 @@ class BollRevert(Strategy):
     name = "boll_revert"
     Params = BollRevertParams
     description = (
-        "Enter long when close < lower band and RSI < threshold; exit at the mid band or after N bars. "
+        "Enter long when close < lower band and RSI < threshold; "
+        "exit at the mid band or after N bars. "
         "Entries are disabled in the high-volatility regime."
     )
     params: BollRevertParams

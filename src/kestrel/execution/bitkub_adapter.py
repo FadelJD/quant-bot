@@ -10,7 +10,10 @@ import pandas as pd
 from kestrel.execution.protocol import Balance, Order, OrderRequest, Position, Quote
 from kestrel.types import MarketMeta
 
-_MSG = "BitkubAdapter is a v2 item: public read-only API at https://api.bitkub.com/api/market (no sandbox)."
+_MSG = (
+    "BitkubAdapter is a v2 item: public read-only API at https://api.bitkub.com/api/market "
+    "(no sandbox)."
+)
 
 
 class BitkubAdapter:

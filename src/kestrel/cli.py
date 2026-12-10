@@ -1,4 +1,7 @@
-"""The kestrel CLI (typer + rich). Exit codes: 0 ok, 1 user error, 2 data error, 3 adapter error, 4 risk halt."""
+"""The kestrel CLI (typer + rich).
+
+Exit codes: 0 ok, 1 user error, 2 data error, 3 adapter error, 4 risk halt.
+"""
 
 from __future__ import annotations
 
@@ -17,7 +20,10 @@ from kestrel import __version__
 from kestrel.errors import KestrelError
 
 app = typer.Typer(
-    help="Backtest, validate, and paper-trade strategies, and find out when a backtest is lying. Paper only.",
+    help=(
+        "Backtest, validate, and paper-trade strategies, and find out when a backtest is lying."
+        " Paper only."
+    ),
     no_args_is_help=True,
     rich_markup_mode="markdown",
 )
@@ -74,16 +80,15 @@ def init(path: Path = typer.Option(Path("."), help="Project directory.")) -> Non
     env_example = Path(__file__).resolve().parents[2] / ".env.example"
     if env_example.exists() and not (base / ".env").exists():
         shutil.copy(env_example, base / ".env")
-    if sys.version_info < (3, 11):
-        err.print("[red]Python 3.11+ required[/red]")
-        raise typer.Exit(code=1)
     console.print(f"initialised {base}")
     doctor(json_out=False)
 
 
 @app.command()
 def doctor(json_out: bool = typer.Option(False, "--json", help="Machine-readable output.")) -> None:
-    """Report which optional keys are present, adapter reachability, cache size and disk space. Never prints key values.
+    """Report which optional keys are present, adapter reachability, cache size and disk space.
+
+    Never prints key values.
 
     Example: `kestrel doctor`
     """
@@ -155,14 +160,15 @@ def data_fetch(
 ) -> None:
     """Fill the cache for a universe.
 
-    Example: `kestrel data fetch --market crypto --universe crypto_top20 --timeframe 1d --from 2022-01-01`
+    Example:
+    `kestrel data fetch --market crypto --universe crypto_top20 --timeframe 1d --from 2022-01-01`
     """
     from kestrel.config import DataConfig, Secrets
     from kestrel.data.service import DataService
     from kestrel.data.universe import load_universe
 
     try:
-        cfg = DataConfig(source=source)  # type: ignore[arg-type]
+        cfg = DataConfig(source=source)
         uni = load_universe(universe)
         secrets = Secrets()
         key = None
@@ -218,7 +224,7 @@ def data_check(json_out: bool = typer.Option(False, "--json")) -> None:
     console.print(t)
 
 
-# --------------------------------------------------------------------------- backtest / validate / sweep / report
+# ----------------------------------------------------------- backtest / validate / sweep / report
 
 
 def _load(config: Path, strategy: str | None, from_: str | None, to: str | None) -> Any:
@@ -315,7 +321,7 @@ def validate(
         cfg = _load(config, strategy, None, None)
         frames = load_frames(cfg)
         res = run_backtest(cfg, frames=frames)
-        rep = run_validation(cfg, frames, result=res, n_trials=n_trials)  # type: ignore[arg-type]
+        rep = run_validation(cfg, frames, result=res, n_trials=n_trials)
         out = Path(cfg.reports_dir) / res.run_id
         rep.save(out / "validation.json")
         render_report(
@@ -348,7 +354,8 @@ def sweep(
 ) -> None:
     """Grid run over parameters; writes a sensitivity table (CSV) and prints it.
 
-    Example: `kestrel sweep --config configs/backtest_crypto.yaml --param fast=5:30:5 --param slow=50:200:25`
+    Example:
+    `kestrel sweep --config configs/backtest_crypto.yaml --param fast=5:30:5 --param slow=50:200:25`
     """
     import itertools
 
@@ -426,11 +433,12 @@ def report(
         err.print(f"[red]no metrics.json for run {run_id}[/red]")
         raise typer.Exit(code=1)
     console.print(
-        f"report for {run_id} lives at {reports_dir / run_id / 'report.html'}; re-run `kestrel backtest` with the same config to regenerate the curve."
+        f"report for {run_id} lives at {reports_dir / run_id / 'report.html'}; re-run "
+        "`kestrel backtest` with the same config to regenerate the curve."
     )
 
 
-# --------------------------------------------------------------------------- run / halt / resume / state
+# ----------------------------------------------------------------- run / halt / resume / state
 
 
 @app.command()
@@ -470,11 +478,13 @@ def run(
             last = ValidationReport.load(verdicts[-1])
             if last.verdict == "fail" and not i_understand_this_is_overfit:
                 raise KestrelError(
-                    f"last validation verdict for {cfg.strategy.name} is FAIL ({verdicts[-1]}); pass --i-understand-this-is-overfit to override"
+                    f"last validation verdict for {cfg.strategy.name} is FAIL ({verdicts[-1]}); "
+                    "pass --i-understand-this-is-overfit to override"
                 )
             if last.verdict == "fail":
                 err.print(
-                    "[bold red]WARNING: starting a strategy whose validation verdict is FAIL (override flag given)[/bold red]"
+                    "[bold red]WARNING: starting a strategy whose validation verdict is FAIL "
+                    "(override flag given)[/bold red]"
                 )
         uni = load_universe(cfg.universe, cfg.universe_dir)
         clock = RealClock()
@@ -539,7 +549,8 @@ def run(
         with InstanceLock(cfg.live.state_dir / f"{config.stem}.lock"):
             runner.start()
             console.print(
-                f"paper loop started: {run_id}; adapter {adapter.name}; notifier {notifier.name}. Ctrl+C to stop."
+                f"paper loop started: {run_id}; adapter {adapter.name}; "
+                f"notifier {notifier.name}. Ctrl+C to stop."
             )
             runner.run_forever()
     except KeyboardInterrupt:

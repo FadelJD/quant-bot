@@ -31,7 +31,7 @@ class AdapterError(KestrelError):
     exit_code = 3
 
 
-class RiskBreach(KestrelError):
+class RiskBreach(KestrelError):  # noqa: N818 - name fixed by spec section 5
     """A hard risk limit was breached and the book was halted."""
 
     exit_code = 4

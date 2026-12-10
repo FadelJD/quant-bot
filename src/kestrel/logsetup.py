@@ -1,4 +1,7 @@
-"""structlog configuration: JSON lines on disk, pretty console in the foreground, secrets redacted."""
+"""structlog configuration: JSON lines on disk, pretty console in the foreground.
+
+Secrets are redacted before any event is written.
+"""
 
 from __future__ import annotations
 

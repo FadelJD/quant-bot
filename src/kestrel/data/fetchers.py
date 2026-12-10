@@ -6,6 +6,7 @@ Real fetchers are constructed lazily and only when a run needs the network. Test
 
 from __future__ import annotations
 
+import time
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -67,7 +68,7 @@ class SyntheticSource:
 
 
 class FixtureSource:
-    """Reads frozen parquet fixtures from ``tests/fixtures/<market>/<symbol>_<timeframe>.parquet``."""
+    """Reads frozen parquet fixtures from ``tests/fixtures/<market>/<symbol>_<tf>.parquet``."""
 
     name = "fixtures"
 
@@ -91,8 +92,9 @@ class FixtureSource:
         frame = pd.read_parquet(path)
         frame.index = pd.DatetimeIndex(frame.index).tz_convert("UTC")
         frame.index.name = "ts"
-        s, e = ensure_utc(start), ensure_utc(end)
-        out = frame[(frame.index >= s) & (frame.index <= e)]
+        s, e = pd.Timestamp(ensure_utc(start)), pd.Timestamp(ensure_utc(end))
+        idx = pd.DatetimeIndex(frame.index)
+        out = frame[(idx >= s) & (idx <= e)]
         return attach_meta(out, symbol, self.market, timeframe)
 
 
@@ -116,7 +118,7 @@ class CcxtSource:
         self.page_limit = page_limit
         self._sleep = sleep
         self.bucket = TokenBucket(
-            rate=rate_per_second, capacity=rate_per_second, **({"sleep": sleep} if sleep else {})
+            rate=rate_per_second, capacity=rate_per_second, sleep=sleep or time.sleep
         )
         self._exchange = exchange
         self.name = f"ccxt:{exchange_id}"
@@ -147,12 +149,16 @@ class CcxtSource:
         try:
             while since <= end_ms:
                 self.bucket.acquire()
+
+                def _page(since_ms: int = since) -> object:
+                    return self.exchange.fetch_ohlcv(
+                        symbol, timeframe, since=since_ms, limit=self.page_limit
+                    )
+
                 page = with_backoff(
-                    lambda: self.exchange.fetch_ohlcv(
-                        symbol, timeframe, since=since, limit=self.page_limit
-                    ),
+                    _page,
                     is_rate_limited=self._is_rate_limited,
-                    **({"sleep": self._sleep} if self._sleep else {}),
+                    sleep=self._sleep or time.sleep,
                 )
                 assert isinstance(page, list)
                 if not page:
@@ -224,19 +230,19 @@ class AlpacaSource:
         s, e = ensure_utc(start), ensure_utc(end)
         try:
             if self.market == "equities":
-                req = StockBarsRequest(
+                stock_req = StockBarsRequest(
                     symbol_or_symbols=symbol,
                     timeframe=unit_map[timeframe],
                     start=s,
                     end=e,
                     feed="iex",
                 )
-                bars = self.client.get_stock_bars(req)
+                bars = self.client.get_stock_bars(stock_req)
             else:
-                req = CryptoBarsRequest(
+                crypto_req = CryptoBarsRequest(
                     symbol_or_symbols=symbol, timeframe=unit_map[timeframe], start=s, end=e
                 )
-                bars = self.client.get_crypto_bars(req)
+                bars = self.client.get_crypto_bars(crypto_req)
         except Exception as exc:
             raise DataError(f"alpaca fetch failed for {symbol} {timeframe}: {exc}") from exc
         df = bars.df

@@ -75,7 +75,10 @@ class StrategyParams(BaseModel):
 
 
 class Strategy:
-    """Base class for strategies. Subclasses set ``name``, ``Params``, ``requires`` and ``on_bar``."""
+    """Base class for strategies.
+
+    Subclasses set ``name``, ``Params``, ``requires`` and ``on_bar``.
+    """
 
     name: ClassVar[str] = "base"
     Params: ClassVar[type[StrategyParams]] = StrategyParams

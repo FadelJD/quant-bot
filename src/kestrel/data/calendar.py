@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
-from functools import lru_cache
 from typing import Protocol
 
 import pandas as pd
@@ -31,7 +30,7 @@ class MarketCalendar(Protocol):
         ...
 
     def sessions(self, start: datetime, end: datetime) -> pd.DatetimeIndex:
-        """Session dates (UTC midnight for crypto, session open for equities) in ``[start, end]``."""
+        """Session dates in ``[start, end]``: UTC midnight for crypto, session open for equities."""
         ...
 
 
@@ -69,18 +68,25 @@ class NyseCalendar:
         import pandas_market_calendars as pmc
 
         self._cal = pmc.get_calendar("XNYS")
+        self._schedules: dict[int, pd.DataFrame] = {}
 
-    @lru_cache(maxsize=16)
     def _schedule(self, year: int) -> pd.DataFrame:
-        return self._cal.schedule(start_date=f"{year}-01-01", end_date=f"{year}-12-31")
+        cached = self._schedules.get(year)
+        if cached is None:
+            cached = self._cal.schedule(start_date=f"{year}-01-01", end_date=f"{year}-12-31")
+            self._schedules[year] = cached
+        return cached
 
     def _row_for(self, ts: datetime) -> pd.Series | None:
         t = ensure_utc(ts)
         sched = self._schedule(t.year)
         day = pd.Timestamp(t).tz_convert("America/New_York").normalize().tz_localize(None)
-        if day in sched.index:
-            return sched.loc[day]
-        return None
+        if day not in sched.index:
+            return None
+        row = sched.loc[day]
+        if isinstance(row, pd.DataFrame):  # duplicate session dates; take the first
+            return row.iloc[0]
+        return row
 
     def is_open(self, ts: datetime) -> bool:
         """Whether ``ts`` falls inside a regular session (open inclusive, close exclusive)."""
@@ -98,7 +104,8 @@ class NyseCalendar:
             opens = sched["market_open"]
             later = opens[opens > t]
             if len(later):
-                return later.iloc[0].to_pydatetime()
+                first: pd.Timestamp = pd.Timestamp(later.iloc[0])
+                return first.to_pydatetime()
         raise ValueError("no session found within a year")  # pragma: no cover
 
     def next_bar_close(self, ts: datetime, timeframe: str) -> datetime:
@@ -111,11 +118,13 @@ class NyseCalendar:
         if timeframe == "1d":
             row = self._row_for(t)
             if row is not None and pd.Timestamp(t) < row["market_close"]:
-                return row["market_close"].to_pydatetime()
+                close: pd.Timestamp = pd.Timestamp(row["market_close"])
+                return close.to_pydatetime()
             nxt_open = self.next_open(t)
             row = self._row_for(nxt_open)
             assert row is not None
-            return row["market_close"].to_pydatetime()
+            next_close: pd.Timestamp = pd.Timestamp(row["market_close"])
+            return next_close.to_pydatetime()
         step = TIMEFRAME_SECONDS[timeframe]
         candidate = datetime.fromtimestamp((int(t.timestamp()) // step + 1) * step, tz=UTC)
         for _ in range(10_000):

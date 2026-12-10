@@ -43,7 +43,7 @@ def monte_carlo_drawdown(
         path = initial_equity + np.cumsum(rng.permutation(pnl))
         path = np.concatenate([[initial_equity], path])
         peak = np.maximum.accumulate(path)
-        mdds[i] = float((path / peak - 1.0).min())
+        mdds[i] = float(np.min(path / peak - 1.0))
     return {
         "p05_max_drawdown": float(np.percentile(mdds, 5)),
         "median_max_drawdown": float(np.median(mdds)),

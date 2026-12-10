@@ -21,7 +21,7 @@ def _fig_html(fig: Any, include_js: bool) -> str:
     return str(
         fig.to_html(
             full_html=False,
-            include_plotlyjs="cdn" if False else (True if include_js else False),
+            include_plotlyjs=bool(include_js),
             config={"responsive": True},
         )
     )

@@ -17,6 +17,12 @@ def _name(family: str, params: tuple[float, ...]) -> str:
     return family if not params else family + "_" + "_".join(_fmt(p) for p in params)
 
 
+def _log_return(close: pd.Series) -> pd.Series:
+    """One-bar log return ``log(close_t / close_{t-1})`` as a Series on the same index."""
+    ratio = close / close.shift(1)
+    return pd.Series(np.log(ratio.to_numpy(dtype=float)), index=ratio.index, name=ratio.name)
+
+
 # --------------------------------------------------------------------------- returns
 
 
@@ -46,7 +52,7 @@ def vol(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Rolling standard deviation of 1-bar log returns, annualised by ``df.attrs['per_year']``."""
     n = int(p[0])
     per_year = float(df.attrs.get("per_year", 365.0))
-    r = np.log(df["close"] / df["close"].shift(1))
+    r = _log_return(df["close"])
     df[_name("vol", p)] = r.rolling(n, min_periods=n).std(ddof=1) * np.sqrt(per_year)
     return df
 
@@ -218,7 +224,7 @@ def vol_regime(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Tercile of the current ``vol_n`` within the trailing ``m``-bar distribution of itself."""
     n, m = int(p[0]), int(p[1])
     per_year = float(df.attrs.get("per_year", 365.0))
-    r = np.log(df["close"] / df["close"].shift(1))
+    r = _log_return(df["close"])
     v = r.rolling(n, min_periods=n).std(ddof=1) * np.sqrt(per_year)
     rank = v.rolling(m, min_periods=max(10, m // 4)).rank(pct=True)
     tercile = pd.Series(

@@ -72,7 +72,8 @@ def assert_sandbox_exchange(exchange_id: str) -> str:
     """Reject CCXT exchanges that have no sandbox."""
     if exchange_id not in CCXT_SANDBOX_EXCHANGES:
         raise ConfigError(
-            f"exchange {exchange_id!r} has no supported sandbox; allowed: {', '.join(CCXT_SANDBOX_EXCHANGES)}"
+            f"exchange {exchange_id!r} has no supported sandbox; "
+            f"allowed: {', '.join(CCXT_SANDBOX_EXCHANGES)}"
         )
     return exchange_id
 

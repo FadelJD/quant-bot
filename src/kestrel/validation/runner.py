@@ -241,12 +241,14 @@ def _implausible(full: BacktestResult, vcfg: Any) -> tuple[bool, str]:
     if s > vcfg.max_plausible_sharpe:
         return (
             True,
-            f"annualised Sharpe {s:.1f} exceeds the plausibility ceiling {vcfg.max_plausible_sharpe:.1f}; lookahead or memorisation suspected",
+            f"annualised Sharpe {s:.1f} exceeds the plausibility ceiling "
+            f"{vcfg.max_plausible_sharpe:.1f}; lookahead or memorisation suspected",
         )
     if n >= 30 and hit > vcfg.max_plausible_hit_rate:
         return (
             True,
-            f"hit rate {hit:.0%} over {n} round trips exceeds {vcfg.max_plausible_hit_rate:.0%}; lookahead or memorisation suspected",
+            f"hit rate {hit:.0%} over {n} round trips exceeds "
+            f"{vcfg.max_plausible_hit_rate:.0%}; lookahead or memorisation suspected",
         )
     return False, ""
 
@@ -254,7 +256,10 @@ def _implausible(full: BacktestResult, vcfg: Any) -> tuple[bool, str]:
 def _memorisation(
     factory: _Factory, full: BacktestResult, params: dict[str, Any], cfg: RunConfig
 ) -> dict[str, Any]:
-    """Re-run on block-resampled price paths; a date-keyed edge vanishes, a structural one survives."""
+    """Re-run on block-resampled price paths.
+
+    A date-keyed edge vanishes on resampled paths; a structural one survives.
+    """
     vcfg = cfg.validation
     base = float(full.metrics["sharpe"])
     if base <= 0 or vcfg.memorisation_resamples <= 0:
@@ -276,7 +281,8 @@ def _memorisation(
     retained = median / base if base > 0 else 1.0
     flagged = bool(base > 1.0 and retained < vcfg.memorisation_retention)
     reason = (
-        f"Sharpe falls from {base:.2f} to a median of {median:.2f} on resampled price paths ({retained:.0%} retained); the edge is tied to the calendar, not the price structure"
+        f"Sharpe falls from {base:.2f} to a median of {median:.2f} on resampled price paths "
+        f"({retained:.0%} retained); the edge is tied to the calendar, not the price structure"
         if flagged
         else ""
     )

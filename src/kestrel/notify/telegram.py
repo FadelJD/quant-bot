@@ -292,6 +292,7 @@ class PtbTransport:
         from telegram import Bot
 
         self._bot = Bot(token)
+        self._pending: set[Any] = set()
 
     def _run(self, coro: Any) -> None:
         import asyncio
@@ -301,7 +302,10 @@ class PtbTransport:
         except RuntimeError:
             asyncio.run(coro)
             return
-        loop.create_task(coro)
+        # Keep a reference so the task is not garbage-collected before it finishes.
+        task = loop.create_task(coro)
+        self._pending.add(task)
+        task.add_done_callback(self._pending.discard)
 
     def send_message(self, chat_id: str, text: str) -> None:
         """Send text."""

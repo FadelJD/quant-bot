@@ -6,6 +6,7 @@ volume, symbol, market, timeframe``. Validation never silently returns a gap.
 
 from __future__ import annotations
 
+import itertools
 from dataclasses import dataclass
 
 import numpy as np
@@ -67,10 +68,7 @@ def find_gaps(index: pd.DatetimeIndex, timeframe: str, market: str) -> GapReport
     if market == "equities":
         # A gap is fine when it crosses a non-trading day; crude but sufficient for daily bars.
         weekend = np.array(
-            [
-                (a.dayofweek >= 4) or (b.dayofweek == 0)
-                for a, b in zip(index[:-1], index[1:], strict=True)
-            ]
+            [(a.dayofweek >= 4) or (b.dayofweek == 0) for a, b in itertools.pairwise(index)]
         )
         bad = (bars > 1.0001) & ~weekend & (bars > 4)
     else:
@@ -136,7 +134,7 @@ def validate_ohlcv(
     if bad_low.any() or bad_high.any():
         first = out.index[bad_low | bad_high][0]
         raise DataError(f"OHLC inconsistency (low <= open,close <= high violated) at {first}")
-    gaps = find_gaps(out.index, timeframe, market)
+    gaps = find_gaps(pd.DatetimeIndex(out.index), timeframe, market)
     if gaps.has_gaps:
         if not allow_gaps:
             raise DataError(

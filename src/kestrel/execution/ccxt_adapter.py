@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -12,7 +12,14 @@ from kestrel.clock import ensure_utc
 from kestrel.data.calendar import CryptoCalendar
 from kestrel.data.fetchers import CcxtSource
 from kestrel.errors import AdapterError, ConfigError
-from kestrel.execution.protocol import Balance, Order, OrderRequest, Position, Quote
+from kestrel.execution.protocol import (
+    Balance,
+    Order,
+    OrderRequest,
+    OrderStatus,
+    Position,
+    Quote,
+)
 from kestrel.execution.safety import assert_paper_endpoint, assert_sandbox_exchange
 from kestrel.types import MarketMeta
 
@@ -100,11 +107,9 @@ class CcxtAdapter:
         except Exception as exc:
             raise self._translate(exc) from exc
         ts = (
-            datetime.fromtimestamp(
-                t["timestamp"] / 1000, tz=ensure_utc(datetime.now().astimezone()).tzinfo
-            )
+            datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC)
             if t.get("timestamp")
-            else datetime.now().astimezone()
+            else datetime.now(tz=UTC)
         )
         return Quote(symbol, Decimal(str(t["bid"])), Decimal(str(t["ask"])), ensure_utc(ts))
 
@@ -167,7 +172,7 @@ class CcxtAdapter:
         return None
 
     def _to_order(self, raw: dict[str, Any]) -> Order:
-        status_map = {
+        status_map: dict[str, OrderStatus] = {
             "open": "open",
             "closed": "filled",
             "canceled": "cancelled",
@@ -175,14 +180,12 @@ class CcxtAdapter:
             "rejected": "rejected",
             "expired": "expired",
         }
-        status = status_map.get(str(raw.get("status")), "open")
+        status: OrderStatus = status_map.get(str(raw.get("status")), "open")
         filled = Decimal(str(raw.get("filled") or 0))
         amount = Decimal(str(raw.get("amount") or 0))
         if status == "open" and 0 < filled < amount:
             status = "partially_filled"
-        ts = datetime.fromtimestamp(
-            (raw.get("timestamp") or 0) / 1000, tz=ensure_utc(datetime.now().astimezone()).tzinfo
-        )
+        ts = datetime.fromtimestamp((raw.get("timestamp") or 0) / 1000, tz=UTC)
         fee = Decimal(str((raw.get("fee") or {}).get("cost") or 0))
         return Order(
             str(raw["id"]),
@@ -195,7 +198,7 @@ class CcxtAdapter:
             status,
             ensure_utc(ts),
             ensure_utc(ts),
-            fee,  # type: ignore[arg-type]
+            fee,
         )
 
     def cancel_order(self, order_id: str) -> None:

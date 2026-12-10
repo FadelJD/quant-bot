@@ -58,7 +58,8 @@ class XsRank(Strategy):
     name = "xs_rank"
     Params = XsRankParams
     description = (
-        "LightGBM regressor predicts the cross-sectional rank of the next-horizon return from momentum, "
+        "LightGBM regressor predicts the cross-sectional rank of the next-horizon return "
+        "from momentum, "
         "volatility and volume features; holds top-k equal weight, rebalances on a fixed cadence."
     )
     cross_sectional = ("ret_20", "vol_20", "ret_60")

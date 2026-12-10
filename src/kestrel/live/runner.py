@@ -33,7 +33,7 @@ REGIME_FEATURES = ("vol_regime_20_250", "trend_regime_200")
 
 
 class LiveRunner:
-    """Drive a strategy against an adapter, bar by bar, through the risk layer and the state store."""
+    """Drive a strategy against an adapter, bar by bar, through risk and the state store."""
 
     def __init__(
         self,
@@ -569,7 +569,8 @@ class LiveRunner:
             5, ("reconcile_drift", "stale_data", "adapter_error", "order_rejected")
         )
         lines = [
-            f"equity {eq.get('equity', 0):,.2f}  day {eq.get('day_pnl', 0):+,.2f}  week {eq.get('week_pnl', 0):+,.2f}",
+            f"equity {eq.get('equity', 0):,.2f}  day {eq.get('day_pnl', 0):+,.2f}  "
+            f"week {eq.get('week_pnl', 0):+,.2f}",
             f"drawdown from peak {eq.get('drawdown', 0):.2%}",
             f"positions: {len(pos)}",
             *[

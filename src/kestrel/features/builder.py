@@ -1,4 +1,7 @@
-"""Build the feature frame for every symbol once per run, cached by ``(symbol, timeframe, spec hash)``."""
+"""Build the feature frame for every symbol once per run.
+
+Frames are cached by ``(symbol, timeframe, spec hash)``.
+"""
 
 from __future__ import annotations
 

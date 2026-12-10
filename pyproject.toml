@@ -113,7 +113,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "T20", "DTZ"]
 "scripts/**" = ["D", "T20"]
-"src/kestrel/cli.py" = ["T20"]
+"src/kestrel/cli.py" = ["T20", "B008"]  # typer declares options as call defaults
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

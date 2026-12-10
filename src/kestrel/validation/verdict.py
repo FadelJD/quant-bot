@@ -66,7 +66,8 @@ def decide(checks: dict[str, Any], cfg: ValidationConfig) -> tuple[str, list[str
     ruin = checks.get("probability_of_ruin")
     if ruin is not None and ruin > cfg.ruin_probability_caution:
         reasons.append(
-            f"caution: Monte Carlo probability of ruin {ruin:.1%} > {cfg.ruin_probability_caution:.0%}"
+            f"caution: Monte Carlo probability of ruin {ruin:.1%} "
+            f"> {cfg.ruin_probability_caution:.0%}"
         )
 
     if fail:

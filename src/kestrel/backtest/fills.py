@@ -40,7 +40,7 @@ class FillModel:
     max_participation: float = 0.05
 
     def slippage_fraction(self, notional: float, bar_dollar_volume: float) -> float:
-        """Slippage as a fraction of price for an order of ``notional`` on a bar of given liquidity."""
+        """Slippage as a fraction of price for an order of ``notional`` on a bar of this volume."""
         base = self.slippage.base_bps / 1e4
         cap = self.slippage.cap_bps / 1e4
         if bar_dollar_volume <= 0:

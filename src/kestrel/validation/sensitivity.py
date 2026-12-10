@@ -56,7 +56,7 @@ def parameter_sensitivity(
         ``{"centre": .., "points": [...], "min_neighbour": .., "sharp_peak": bool, "axes": [...]}``.
     """
     grid = neighbour_grid(params, step)
-    points = []
+    points: list[dict[str, Any]] = []
     centre_sharpe: float | None = None
     for p in grid:
         s = evaluate(p)
@@ -65,7 +65,9 @@ def parameter_sensitivity(
             centre_sharpe = s
     if centre_sharpe is None:
         centre_sharpe = evaluate(params)
-    valid = [pt["sharpe"] for pt in points if pt["sharpe"] is not None and pt["params"] != params]
+    valid: list[float] = [
+        pt["sharpe"] for pt in points if pt["sharpe"] is not None and pt["params"] != params
+    ]
     min_nb = min(valid) if valid else None
     sharp = bool(
         centre_sharpe is not None

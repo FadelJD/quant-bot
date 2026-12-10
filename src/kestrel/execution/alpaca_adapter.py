@@ -89,6 +89,8 @@ class AlpacaAdapter:
             raw = self.client.get_all_positions()
         except Exception as exc:
             raise self._translate(exc) from exc
+        if isinstance(raw, dict):
+            raise AdapterError("alpaca returned raw data for positions; expected models")
         return [
             Position(
                 p.symbol,
@@ -105,6 +107,8 @@ class AlpacaAdapter:
             acct = self.client.get_account()
         except Exception as exc:
             raise self._translate(exc) from exc
+        if isinstance(acct, dict):
+            raise AdapterError("alpaca returned raw data for the account; expected a model")
         return Balance(Decimal(str(acct.cash)), Decimal(str(acct.equity)))
 
     def place_order(self, req: OrderRequest) -> Order:

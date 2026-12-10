@@ -170,10 +170,13 @@ class DataService:
             detail = ""
             try:
                 validate_ohlcv(frame, timeframe=timeframe, market=market, allow_gaps=True)
-                gaps = find_gaps(frame.index, timeframe, market)
+                gaps = find_gaps(pd.DatetimeIndex(frame.index), timeframe, market)
                 if gaps.has_gaps:
                     status = "gaps"
-                    detail = f"{gaps.n_gaps} gap(s), largest {gaps.largest_bars} bars, first {gaps.locations[0]}"
+                    detail = (
+                        f"{gaps.n_gaps} gap(s), largest {gaps.largest_bars} bars, "
+                        f"first {gaps.locations[0]}"
+                    )
             except DataError as exc:
                 status = "invalid"
                 detail = str(exc)

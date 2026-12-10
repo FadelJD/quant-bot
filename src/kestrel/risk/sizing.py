@@ -45,10 +45,7 @@ def size_vol_target(
     out: dict[str, float] = {}
     for s, raw in active.items():
         v = vols.get(s)
-        if v is None or v != v or v <= 0:
-            w = raw
-        else:
-            w = (target_vol / n) / v
+        w = raw if v is None or v != v or v <= 0 else (target_vol / n) / v
         out[s] = min(w, max_weight)
     total = sum(out.values())
     if total > max_gross and total > 0:

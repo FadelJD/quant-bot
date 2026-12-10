@@ -1,4 +1,6 @@
-"""SQLite state store (WAL mode). Every cycle's write is one transaction keyed by ``(run_id, bar_ts)``.
+"""SQLite state store (WAL mode).
+
+Every cycle's write is one transaction keyed by ``(run_id, bar_ts)``.
 
 Tables: ``runs, cycles, orders, fills, positions_snapshot, equity, events, halt, llm_usage``.
 """
@@ -17,7 +19,8 @@ from kestrel.clock import ensure_utc
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (
-  run_id TEXT PRIMARY KEY, strategy TEXT, market TEXT, config_json TEXT, started_at TEXT, last_seen_at TEXT
+  run_id TEXT PRIMARY KEY, strategy TEXT, market TEXT, config_json TEXT, started_at TEXT,
+  last_seen_at TEXT
 );
 CREATE TABLE IF NOT EXISTS cycles (
   run_id TEXT, bar_ts TEXT, cycle_ts TEXT, status TEXT, summary_json TEXT, strategy_state_json TEXT,
@@ -39,7 +42,8 @@ CREATE TABLE IF NOT EXISTS equity (
   run_id TEXT, bar_ts TEXT, equity REAL, cash REAL, PRIMARY KEY (run_id, bar_ts)
 );
 CREATE TABLE IF NOT EXISTS events (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, bar_ts TEXT, ts TEXT, type TEXT, payload_json TEXT
+  id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, bar_ts TEXT, ts TEXT, type TEXT,
+  payload_json TEXT
 );
 CREATE TABLE IF NOT EXISTS halt (
   config_key TEXT PRIMARY KEY, halted INTEGER, reason TEXT, since TEXT
@@ -48,7 +52,8 @@ CREATE TABLE IF NOT EXISTS signals (
   run_id TEXT, bar_ts TEXT, symbol TEXT, weight REAL, PRIMARY KEY (run_id, bar_ts, symbol)
 );
 CREATE TABLE IF NOT EXISTS llm_usage (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, provider TEXT, model TEXT, input_tokens INTEGER, output_tokens INTEGER, purpose TEXT
+  id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, provider TEXT, model TEXT, input_tokens INTEGER,
+  output_tokens INTEGER, purpose TEXT
 );
 CREATE TABLE IF NOT EXISTS reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT, run_id TEXT, ts TEXT, path TEXT
@@ -95,7 +100,8 @@ class StateStore:
         """Insert or touch a run row."""
         with self.transaction() as c:
             c.execute(
-                "INSERT INTO runs(run_id, strategy, market, config_json, started_at, last_seen_at) VALUES(?,?,?,?,?,?) "
+                "INSERT INTO runs(run_id, strategy, market, config_json, started_at, last_seen_at) "
+                "VALUES(?,?,?,?,?,?) "
                 "ON CONFLICT(run_id) DO UPDATE SET last_seen_at=excluded.last_seen_at",
                 (
                     run_id,
@@ -190,7 +196,8 @@ class StateStore:
                 )
             for f in fills:
                 c.execute(
-                    "INSERT INTO fills(run_id, bar_ts, client_order_id, symbol, side, qty, price, fee, ts, reason) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                    "INSERT INTO fills(run_id, bar_ts, client_order_id, symbol, side, qty, price, "
+                    "fee, ts, reason) VALUES(?,?,?,?,?,?,?,?,?,?)",
                     (
                         run_id,
                         b,
@@ -275,7 +282,8 @@ class StateStore:
         """Update an order's status."""
         with self.transaction() as c:
             c.execute(
-                "UPDATE orders SET status=?, order_id=COALESCE(?, order_id), updated_at=? WHERE client_order_id=?",
+                "UPDATE orders SET status=?, order_id=COALESCE(?, order_id), updated_at=? "
+                "WHERE client_order_id=?",
                 (status, order_id, ensure_utc(updated_at).isoformat(), client_order_id),
             )
 
@@ -345,7 +353,8 @@ class StateStore:
         if not c:
             return []
         rows = self._conn.execute(
-            "SELECT symbol, qty, avg_cost, market_value FROM positions_snapshot WHERE run_id=? AND bar_ts=? ORDER BY symbol",
+            "SELECT symbol, qty, avg_cost, market_value FROM positions_snapshot "
+            "WHERE run_id=? AND bar_ts=? ORDER BY symbol",
             (run_id, c["bar_ts"]),
         ).fetchall()
         return [dict(r) for r in rows]
@@ -433,14 +442,16 @@ class StateStore:
         """Record one model call."""
         with self.transaction() as c:
             c.execute(
-                "INSERT INTO llm_usage(ts, provider, model, input_tokens, output_tokens, purpose) VALUES(?,?,?,?,?,?)",
+                "INSERT INTO llm_usage(ts, provider, model, input_tokens, output_tokens, purpose) "
+                "VALUES(?,?,?,?,?,?)",
                 (ensure_utc(ts).isoformat(), provider, model, input_tokens, output_tokens, purpose),
             )
 
     def llm_tokens_since(self, since: datetime) -> int:
         """Total tokens used since ``since``."""
         row = self._conn.execute(
-            "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM llm_usage WHERE ts >= ?",
+            "SELECT COALESCE(SUM(input_tokens + output_tokens), 0) AS n FROM llm_usage "
+            "WHERE ts >= ?",
             (ensure_utc(since).isoformat(),),
         ).fetchone()
         return int(row["n"])

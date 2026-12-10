@@ -174,8 +174,10 @@ class Narrator:
     """Budgeted, logged, degrade-gracefully wrapper around a client."""
 
     SYSTEM = (
-        "You write short, plain-language narratives around numbers computed by a paper-trading research bot. "
-        "State what moved, which positions drove PnL, and which warnings fired. Never recommend trades, never give "
+        "You write short, plain-language narratives around numbers computed by a paper-trading "
+        "research bot. "
+        "State what moved, which positions drove PnL, and which warnings fired. "
+        "Never recommend trades, never give "
         "financial advice, never invent numbers. Australian English. Under 150 words."
     )
 
@@ -206,7 +208,10 @@ class Narrator:
         )
 
     def narrate(self, purpose: str, payload: dict[str, Any]) -> str | None:
-        """Produce prose for ``payload`` (aggregates only). ``None`` when absent, over budget, or failed."""
+        """Produce prose for ``payload`` (aggregates only).
+
+        Returns ``None`` when the provider is absent, over budget, or failed.
+        """
         if self.client is None:
             return None
         used = self.tokens_this_month()

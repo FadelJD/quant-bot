@@ -7,6 +7,8 @@ import json
 from datetime import datetime
 from pathlib import Path
 
+import pandas as pd
+
 from kestrel.backtest.engine import Backtester, BacktestResult
 from kestrel.config import RunConfig
 from kestrel.data.service import DataService
@@ -19,12 +21,13 @@ def run_id_for(cfg: RunConfig, strategy_name: str, now: datetime | None = None) 
     digest = hashlib.sha256(
         json.dumps(cfg.model_dump(mode="json"), sort_keys=True).encode()
     ).hexdigest()[:8]
-    return f"{strategy_name}-{cfg.market}-{cfg.backtest.start:%Y%m%d}-{cfg.backtest.end:%Y%m%d}-{digest}"
+    window = f"{cfg.backtest.start:%Y%m%d}-{cfg.backtest.end:%Y%m%d}"
+    return f"{strategy_name}-{cfg.market}-{window}-{digest}"
 
 
 def load_frames(
     cfg: RunConfig, *, root: Path | None = None, alpaca_key: tuple[str, str] | None = None
-) -> dict[str, object]:
+) -> dict[str, pd.DataFrame]:
     """Load bars for the config's universe through the data service."""
     base = root or Path.cwd()
     universe = load_universe(
@@ -43,7 +46,7 @@ def run_backtest(
     cfg: RunConfig,
     *,
     strategy: Strategy | None = None,
-    frames: dict[str, object] | None = None,
+    frames: dict[str, pd.DataFrame] | None = None,
     root: Path | None = None,
     enforce_halts: bool = False,
     alpaca_key: tuple[str, str] | None = None,
@@ -55,5 +58,5 @@ def run_backtest(
     data = frames if frames is not None else load_frames(cfg, root=root, alpaca_key=alpaca_key)
     bt = Backtester(
         cfg, strat, data, enforce_halts=enforce_halts, run_id=run_id_for(cfg, strat.name)
-    )  # type: ignore[arg-type]
+    )
     return bt.run()
