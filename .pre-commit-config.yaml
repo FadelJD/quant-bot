@@ -1,25 +1,43 @@
+# Mirrors the enforced CI steps for local use: `uv run pre-commit install` once, then every commit
+# runs these. The ruff, mypy and detect-secrets hooks call the versions pinned in uv.lock through
+# `uv run`, so local results match CI exactly (no second set of versions to keep in step).
 repos:
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.6.9
+  - repo: local
     hooks:
-      - id: ruff
-        args: [--fix]
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
       - id: ruff-format
-  - repo: https://github.com/pre-commit/mirrors-mypy
-    rev: v1.11.2
-    hooks:
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
       - id: mypy
-        args: [--strict, --config-file=pyproject.toml]
-        additional_dependencies: [pydantic>=2, pydantic-settings>=2, pandas-stubs, types-PyYAML]
+        name: mypy --strict
+        entry: uv run mypy --strict
+        language: system
+        pass_filenames: false
         files: ^src/
-  - repo: https://github.com/Yelp/detect-secrets
-    rev: v1.5.0
-    hooks:
+      - id: lint-imports
+        name: import-linter
+        entry: uv run lint-imports
+        language: system
+        pass_filenames: false
+        files: ^src/
       - id: detect-secrets
-        args: ["--baseline", ".secrets.baseline"]
-        exclude: ^(uv\.lock|tests/fixtures/.*\.parquet)$
+        name: detect-secrets
+        entry: uv run detect-secrets-hook --baseline .secrets.baseline
+        language: system
+      - id: sync-templates
+        name: repo copies of packaged templates
+        entry: uv run python scripts/sync_templates.py --check
+        language: system
+        pass_filenames: false
+        files: ^(src/kestrel/_templates/|configs/|\.env\.example$)
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.6.0
+    rev: v5.0.0
     hooks:
       - id: end-of-file-fixer
       - id: trailing-whitespace
