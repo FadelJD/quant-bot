@@ -1,11 +1,14 @@
-"""Notifier protocol, alert type, console and null implementations, and the rate limiter."""
+"""Notifier protocol, alert type, console and null implementations, the rate limiter and fan-out."""
 
 from __future__ import annotations
 
+import dataclasses
+import threading
+from collections.abc import Collection, Iterable
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Literal, Protocol
+from typing import Literal, Protocol, get_args
 
 from kestrel.clock import Clock, RealClock
 from kestrel.logsetup import get_logger
@@ -21,8 +24,13 @@ AlertType = Literal[
     "weekly_report",
     "budget_80pct",
     "info",
+    "dead_man",
+    "parity_drift",
 ]
 Severity = Literal["info", "warning", "critical"]
+
+ALERT_TYPES: tuple[str, ...] = get_args(AlertType)
+"""Every alert type, in declaration order."""
 
 DEFAULT_SEVERITY: dict[str, Severity] = {
     "halt": "critical",
@@ -33,7 +41,13 @@ DEFAULT_SEVERITY: dict[str, Severity] = {
     "weekly_report": "info",
     "budget_80pct": "info",
     "info": "info",
+    "dead_man": "critical",
+    "parity_drift": "warning",
 }
+"""Severity when an alert sets none (spec section 16; ``dead_man`` is I6, ``parity_drift`` I4)."""
+
+RATE_LIMIT_EXEMPT: frozenset[str] = frozenset({"halt", "dead_man"})
+"""Alert types that are never rate-limited."""
 
 
 @dataclass(frozen=True)
@@ -61,6 +75,24 @@ class Notifier(Protocol):
     def send(self, alert: Alert) -> bool:
         """Deliver ``alert``; return True if it was sent."""
         ...
+
+
+def close_notifier(notifier: Notifier, timeout: float = 5.0) -> None:
+    """Drain and close a notifier if it holds a queue; a no-op for those that do not.
+
+    Call it once at shutdown. It never raises.
+
+    Args:
+        notifier: Any notifier built by this package.
+        timeout: Seconds to wait for queued messages.
+    """
+    close = getattr(notifier, "close", None)
+    if not callable(close):
+        return
+    try:
+        close(timeout)
+    except Exception as exc:  # noqa: BLE001 - shutdown must not fail on a notifier
+        log.error("notifier_close_failed", notifier=notifier.name, error=type(exc).__name__)
 
 
 class NullNotifier:
@@ -96,7 +128,13 @@ class ConsoleNotifier:
 
 
 class RateLimitedNotifier:
-    """No more than one alert of the same type per window, except ``halt``."""
+    """At most one alert per type per window, except ``halt`` and ``dead_man``.
+
+    A suppressed alert is counted per type; the next alert of that type that goes out says how
+    many were dropped (an extra body line and ``meta["suppressed"]``). The window starts only when
+    the inner notifier accepted the alert; one it refused leaves the window and the count as they
+    were. Safe to call from several threads.
+    """
 
     def __init__(
         self,
@@ -104,22 +142,104 @@ class RateLimitedNotifier:
         *,
         window: timedelta = timedelta(minutes=15),
         clock: Clock | None = None,
+        exempt: Collection[str] = RATE_LIMIT_EXEMPT,
     ) -> None:
-        """Wrap ``inner``."""
+        """Wrap ``inner``.
+
+        Args:
+            inner: The notifier to protect.
+            window: One alert per type per window.
+            clock: Time source; the wall clock when ``None``.
+            exempt: Types that always go through.
+        """
         self.inner = inner
         self.name = f"ratelimited({inner.name})"
         self.window = window
-        self.clock = clock or RealClock()
+        self.clock: Clock = clock or RealClock()
+        self.exempt = frozenset(exempt)
         self._last: dict[str, datetime] = {}
+        self._pending: dict[str, int] = {}
+        self._lock = threading.Lock()
         self.suppressed = 0
+
+    @property
+    def suppressed_by_type(self) -> dict[str, int]:
+        """Suppressed alerts per type not yet reported by a delivered alert."""
+        with self._lock:
+            return dict(self._pending)
 
     def send(self, alert: Alert) -> bool:
         """Forward unless the same type was sent inside the window."""
         now = self.clock.now()
-        if alert.type != "halt":
-            last = self._last.get(alert.type)
-            if last is not None and now - last < self.window:
+        with self._lock:
+            previous = self._last.get(alert.type)
+            if (
+                alert.type not in self.exempt
+                and previous is not None
+                and now - previous < self.window
+            ):
                 self.suppressed += 1
+                self._pending[alert.type] = self._pending.get(alert.type, 0) + 1
                 return False
-        self._last[alert.type] = now
-        return self.inner.send(alert)
+            # Claim the window before sending so a concurrent alert of the same type waits.
+            self._last[alert.type] = now
+            dropped = self._pending.pop(alert.type, 0)
+        out = alert
+        if dropped:
+            minutes = self.window.total_seconds() / 60
+            note = (
+                f"({dropped} earlier {alert.type} alert(s) suppressed by the {minutes:g} min limit)"
+            )
+            out = dataclasses.replace(
+                alert,
+                body=f"{alert.body}\n{note}" if alert.body else note,
+                meta={**alert.meta, "suppressed": str(dropped)},
+            )
+        delivered = False
+        try:
+            delivered = self.inner.send(out)
+        finally:
+            if not delivered:
+                # Not delivered: release the window and keep the count for the next one.
+                with self._lock:
+                    if self._last.get(alert.type) == now:
+                        if previous is None:
+                            self._last.pop(alert.type, None)
+                        else:
+                            self._last[alert.type] = previous
+                    if dropped:
+                        self._pending[alert.type] = self._pending.get(alert.type, 0) + dropped
+        return delivered
+
+    def close(self, timeout: float = 5.0) -> None:
+        """Close the inner notifier."""
+        close_notifier(self.inner, timeout)
+
+
+class CompositeNotifier:
+    """Sends every alert to each notifier in turn; one failing never stops the others."""
+
+    def __init__(self, notifiers: Iterable[Notifier], *, name: str | None = None) -> None:
+        """Fan out to ``notifiers`` (for example console and Telegram).
+
+        Args:
+            notifiers: Children, called in order.
+            name: Display name; ``composite(a+b)`` by default.
+        """
+        self.notifiers = list(notifiers)
+        self.name = name or "composite(" + "+".join(n.name for n in self.notifiers) + ")"
+
+    def send(self, alert: Alert) -> bool:
+        """Send to every child; True if any accepted the alert."""
+        delivered = False
+        for notifier in self.notifiers:
+            try:
+                delivered = notifier.send(alert) or delivered
+            except Exception as exc:  # noqa: BLE001 - one channel must not silence the others
+                log.error("notifier_failed", notifier=notifier.name, error=type(exc).__name__)
+        return delivered
+
+    def close(self, timeout: float = 5.0) -> None:
+        """Close every child."""
+        for notifier in self.notifiers:
+            close_notifier(notifier, timeout)
