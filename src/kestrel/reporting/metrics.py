@@ -30,10 +30,10 @@ guards every division; an undefined ratio is 0 unless stated otherwise.
   regime label.
 
 Worked example (``A = 365``, ``C_0 = E_0 = 100``, ``E = [100, 110, 99, 108.9]``):
-``r = [0.1, -0.1, 0.1]``; mean ``0.0333...``, ``std(ddof=1) = 0.11547``, Sharpe ``= 0.0333 /
-0.11547 * sqrt(365) = 5.5149``; downside deviation ``sqrt(0.01 / 3) = 0.057735``, Sortino
-``= 11.0297``; max drawdown ``99 / 110 - 1 = -0.1`` lasting 2 bars; CAGR ``= 1.089 ** (365 / 3)
-- 1``.
+``r = [0.1, -0.1, 0.1]``; mean ``0.0333...``, ``std(ddof=1) = 0.11547``, volatility ``2.20605``,
+Sharpe ``= 0.0333 / 0.11547 * sqrt(365) = 5.51513``; downside deviation ``sqrt(0.01 / 3) =
+0.057735``, Sortino ``= 11.03026``; max drawdown ``99 / 110 - 1 = -0.1`` lasting 2 bars; CAGR
+``= 1.089 ** (365 / 3) - 1 = 31992.28`` (a 3-bar sample annualises absurdly; that is the formula).
 """
 
 from __future__ import annotations
