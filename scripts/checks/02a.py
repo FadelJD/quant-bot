@@ -840,6 +840,37 @@ def check_region_blocks() -> str:
     )
 
 
+class _BarsClient:
+    """alpaca-py-shaped client: daily bars stamped at midnight New York, as Alpaca sends them."""
+
+    def __init__(self) -> None:
+        self.requests: list[Any] = []
+
+    def get_stock_bars(self, request: Any) -> Any:
+        self.requests.append(request)
+        days = nyse().session_dates(d("2025-06-30"), d("2025-07-08"))
+        stamps = days.tz_localize(None).tz_localize("America/New_York").tz_convert("UTC")
+        frame = ohlcv_frame(pd.DatetimeIndex(stamps, name="timestamp"), "AAPL", "equities", "1d")
+        frame = frame[list(OHLCV_COLUMNS)]
+        frame.index = pd.MultiIndex.from_product([["AAPL"], stamps], names=["symbol", "timestamp"])
+        start = pd.Timestamp(request.start).tz_localize("UTC")
+        end = pd.Timestamp(request.end).tz_localize("UTC")
+        when = frame.index.get_level_values("timestamp")
+        return type("BarSet", (), {"df": frame[(when >= start) & (when <= end)]})()
+
+
+def check_alpaca_daily() -> str:
+    client = _BarsClient()
+    src = AlpacaSource("equities", "k", "s", client=client, sleep=lambda s: None)
+    bars = src.fetch("AAPL", "1d", d("2025-06-30"), d("2025-07-08"))
+    days = [str(t.date()) for t in bars.index]
+    want = ["2025-06-30", "2025-07-01", "2025-07-02", "2025-07-03", "2025-07-07", "2025-07-08"]
+    ensure(days == want, f"Alpaca daily bars {days}; the last session must not be dropped")
+    ensure(all(t == t.normalize() for t in bars.index), "Alpaca daily bars not at 00:00 UTC")
+    ensure(str(client.requests[0].feed.value) == "iex", "Alpaca request not on the IEX feed")
+    return "Alpaca daily bars (stamped 04:00 UTC) land on session dates, last session kept; IEX"
+
+
 def check_yfinance_research_only() -> str:
     seen: dict[str, Any] = {}
 
@@ -1133,6 +1164,7 @@ CHECKS: list[tuple[str, Callable[[], str], bool]] = [
     ("manifest", check_manifest, False),
     ("rate-limit", check_rate_limit, False),
     ("region-blocks", check_region_blocks, False),
+    ("alpaca-daily", check_alpaca_daily, False),
     ("yfinance-research-only", check_yfinance_research_only, False),
     ("provider-facts", check_provider_facts, False),
     ("calendar", check_calendar, False),

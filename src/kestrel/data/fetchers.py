@@ -395,13 +395,18 @@ class AlpacaSource:
         return self.client.get_crypto_bars(crypto_req)
 
     def fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
-        """Request bars and convert to the canonical frame."""
+        """Request bars and convert to the canonical frame.
+
+        Alpaca stamps a daily bar at midnight New York (04:00 or 05:00 UTC), so a daily request
+        runs to the end of the last UTC day asked for and is then cut on the session date.
+        """
         self.calls += 1
         s, e = ensure_utc(start), ensure_utc(end)
+        req_end = e + timedelta(days=1) - timedelta(microseconds=1) if timeframe == "1d" else e
         try:
             self.bucket.acquire()
             bars = with_backoff(
-                lambda: self._request(symbol, timeframe, s, e),
+                lambda: self._request(symbol, timeframe, s, req_end),
                 is_rate_limited=is_rate_limit_error,
                 sleep=self._sleep,
                 jitter=self._jitter,
