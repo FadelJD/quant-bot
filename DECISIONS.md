@@ -26,3 +26,14 @@ anything new (the safer option is always taken). Newest entries go at the bottom
 
 - 2026-12-10 · D01 · The nineteenth file in `plans/` is the master index (`..._00_...`); it is not an executable plan and is not placed in a wave.
 - 2026-12-10 · D02 · `claude/new-session-u3eief` is fast-forwarded to `develop` after every merge so a fresh session on GitHub's default branch sees the current STATUS.md. STATUS.md updates are committed directly to `develop` by the orchestrator (never by lanes).
+- 2026-12-10 · 01 · `risk.rebalance_band` default set to 0.02 in config by plan 01 (B08), so 02d never edits `config.py`.
+- 2026-12-10 · 01 · `ruff check`, `mypy --strict` and `lint-imports` enforced in CI from plan 01 (tree clean at switch-on), earlier than the brief's minimum.
+- 2026-12-10 · 01 · Ruff reads Python files only, so it can never reformat `docs/SPEC.md` or the plans.
+- 2026-12-10 · 01 · Ruff blind-except rule `BLE` enabled; every blind except needs a reason.
+- 2026-12-10 · 01 · `RunConfig.fingerprint()` covers the whole config: any edit needs a fresh verdict (stricter).
+- 2026-12-10 · 01 · Packaged env template is `_templates/env.example`; repo copy `.env.example`; `.env` on init.
+- 2026-12-10 · 01 · Report size limit is 5 000 000 bytes (stricter decimal reading).
+- 2026-12-10 · 01 · CI uses `astral-sh/setup-uv@v7` with uv pinned to 0.11.32 and `actions/checkout@v5`.
+- 2026-12-10 · 01 · pre-commit hooks run through `uv run`, so pre-commit and CI share tool versions.
+- 2026-12-10 · 01 · `StateReader` is frozen in `kestrel.notify.telegram` (not `live.state`) so `notify/` never imports `live/`.
+- 2026-12-10 · 01 · `Secrets()` no longer reads `.env` implicitly; `Secrets.load(env_file)` does (tests stay hermetic).

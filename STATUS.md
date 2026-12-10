@@ -4,16 +4,16 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-10 (main and develop created at f9690ce)
+Last updated: 2026-12-10 (wave 1 done, PR #1 merged at 9d57eeb)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 1 |
-| Plan | 01 foundation (lane agent running in its own worktree) |
-| Branch | `feat/01_foundation` (lane), `develop` (integration) |
-| Next command | When `feat/01_foundation` is pushed and its report is in: open PR into `develop`, run the merge gate (master index section 6), merge, then launch the seven wave-2 lanes. If no lane agent is running (fresh session), check `git log origin/feat/01_foundation`; if it is incomplete, re-run plan 01 from that branch. |
+| Wave | 2 |
+| Plan | 02a to 02g, seven lane agents in parallel |
+| Branch | `feat/02*` (lanes), `develop` (integration) |
+| Next command | As each wave-2 lane reports: open its PR into `develop`. Merge in the order 02g, 02f, 02a, 02b, 02d, 02c, 02e, one at a time, each through the merge gate (master index section 6). Lane briefs: `docs/orchestration/lane_brief_template.md` + `docs/orchestration/wave2_lane_notes.md`. In a fresh session, check which `origin/feat/02*` branches exist and relaunch only the lanes with no complete handoff note. |
 
 ## Branch map
 
@@ -34,7 +34,7 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 | Wave | Plan | Branch | PR | State |
 | --- | --- | --- | --- | --- |
-| 1 | 01 foundation | `feat/01_foundation` | - | in progress |
+| 1 | 01 foundation | `feat/01_foundation` | #1 | merged; checks/01 green on develop |
 | 2 | 02a data | `feat/02a_data_layer` | - | not started |
 | 2 | 02b features | `feat/02b_features_strategies` | - | not started |
 | 2 | 02c backtest | `feat/02c_backtest_engine` | - | not started |
@@ -63,5 +63,11 @@ None so far.
 
 ## Gate schedule
 
-Defined by plan 01 in `docs/CONTRACTS.md` once it exists. Until then: lock file, secrets scan,
-formatting, import check, smoke (per docs/BRIEF.md "Gates").
+`docs/CONTRACTS.md` section "Staged gates". On since plan 01: locked install, secrets scan, format,
+ruff check, mypy --strict, lint-imports, import check, smoke (CI, both OSes). Pending: pytest and
+coverage (05), benchmark (05), Docker build (04b).
+
+## Defect register status
+
+Closed in plan 01: D08, D14, D15 (lock and baseline half), D16, D27 (checks in `scripts/checks/01.py`
+and `docs/handoff/01.md`). Open: everything else in master index section 8.
