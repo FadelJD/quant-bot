@@ -2,6 +2,16 @@
 
 from kestrel.backtest.engine import Backtester, BacktestResult
 from kestrel.backtest.fills import FillModel, FillResult
-from kestrel.backtest.portfolio import Portfolio, Trade
+from kestrel.backtest.meta import load_market_meta
+from kestrel.backtest.portfolio import AccountingError, Portfolio, Trade
 
-__all__ = ["BacktestResult", "Backtester", "FillModel", "FillResult", "Portfolio", "Trade"]
+__all__ = [
+    "AccountingError",
+    "BacktestResult",
+    "Backtester",
+    "FillModel",
+    "FillResult",
+    "Portfolio",
+    "Trade",
+    "load_market_meta",
+]
