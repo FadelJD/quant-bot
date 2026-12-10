@@ -376,8 +376,9 @@ def round_lots(
     """Step 7: round quantities to the lot step so no order overshoots its target.
 
     Buys round down. Partial sells round up, never above the held quantity, so the weight left
-    is at most the target. Full exits keep the exact held quantity (rounding never leaves
-    dust behind).
+    is at most the target; one that rounds up to the whole position is relabelled from
+    ``rebalance`` to ``signal`` (it closes the position). Full exits keep the exact held quantity
+    (rounding never leaves dust behind).
 
     Args:
         orders: Step 6 orders.
@@ -392,16 +393,20 @@ def round_lots(
     dropped: list[str] = []
     for o in orders:
         m = _meta(meta, o.symbol)
+        reason = o.reason
         if o.symbol in exits:
             qty = o.qty
         elif o.side == "buy":
             qty = m.round_qty(o.qty)
         else:
-            qty = min(_ceil_qty(o.qty, m.lot_step), max(positions.get(o.symbol, 0.0), 0.0))
+            held_qty = max(positions.get(o.symbol, 0.0), 0.0)
+            qty = min(_ceil_qty(o.qty, m.lot_step), held_qty)
+            if reason == "rebalance" and qty >= held_qty:
+                reason = "signal"  # rounding up closed the position: it is an exit now
         if qty <= 0:
             dropped.append(o.symbol)
             continue
-        out.append(OrderIntent(o.symbol, o.side, qty, o.est_price, o.reason))
+        out.append(OrderIntent(o.symbol, o.side, qty, o.est_price, reason))
     return out, dropped
 
 
