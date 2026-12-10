@@ -114,6 +114,8 @@ class DataService:
         self.cross_check_tolerance = cross_check_tolerance
         self.fetch_calls = 0
         """Source calls made by this service (a second identical request adds none)."""
+        self.fetch_log: list[tuple[str, str, str]] = []
+        """``(case, symbol, timeframe)`` per source call; case: ``empty``, ``head`` or ``tail``."""
         self.filled_bars: dict[str, int] = {}
         """Per series key (``market/symbol/timeframe``): bars forward-filled in the last load."""
         self.served: set[str] = set()
@@ -184,12 +186,16 @@ class DataService:
 
     # ------------------------------------------------------------------ fetching
 
-    def _fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
+    def _fetch(
+        self, symbol: str, timeframe: str, start: datetime, end: datetime, case: str = "tail"
+    ) -> pd.DataFrame:
         if end < start:
             return pd.DataFrame()
         self.fetch_calls += 1
+        self.fetch_log.append((case, symbol, timeframe))
         log.info(
             "fetch",
+            case=case,
             source=self.source.name,
             symbol=symbol,
             timeframe=timeframe,
@@ -237,8 +243,7 @@ class DataService:
             return cached
         fetched: list[pd.DataFrame] = []
         for case, a, b in plans:
-            log.debug("fetch_plan", case=case, symbol=symbol, start=a.isoformat())
-            fetched.append(self._fetch(symbol, timeframe, a, b))
+            fetched.append(self._fetch(symbol, timeframe, a, b, case))
         new = (
             pd.concat([f for f in fetched if not f.empty])
             if any(not f.empty for f in fetched)
