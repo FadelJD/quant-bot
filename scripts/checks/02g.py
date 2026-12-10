@@ -32,6 +32,7 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
 OWNED = ["src/kestrel/logsetup.py", "src/kestrel/ledger.py", "scripts/checks/02g.py"]
+HANDOFF = "docs/handoff/02g.md"
 SCRATCH: Path
 
 
@@ -114,8 +115,9 @@ def check_lint_imports() -> str:
 
 
 def check_secrets_scan() -> str:
-    run([uv(), "run", "detect-secrets-hook", "--baseline", ".secrets.baseline", *OWNED])
-    return "detect-secrets-hook clean on the owned files"
+    files = [*OWNED, HANDOFF] if (ROOT / HANDOFF).is_file() else OWNED
+    run([uv(), "run", "detect-secrets-hook", "--baseline", ".secrets.baseline", *files])
+    return f"detect-secrets-hook clean on the {len(files)} owned files"
 
 
 # --------------------------------------------------------------------------- logging
