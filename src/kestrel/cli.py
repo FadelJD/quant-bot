@@ -67,19 +67,18 @@ def init(path: Path = typer.Option(Path("."), help="Project directory.")) -> Non
 
     Example: `kestrel init`
     """
+    from kestrel.config import install_templates
+
     base = path.resolve()
     for d in ("configs/universes", "data/cache", "state", "reports", "logs"):
         (base / d).mkdir(parents=True, exist_ok=True)
-    pkg_configs = Path(__file__).resolve().parents[2] / "configs"
-    if pkg_configs.exists():
-        for src in pkg_configs.rglob("*.yaml"):
-            dst = base / "configs" / src.relative_to(pkg_configs)
-            if not dst.exists():
-                dst.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy(src, dst)
-    env_example = Path(__file__).resolve().parents[2] / ".env.example"
-    if env_example.exists() and not (base / ".env").exists():
-        shutil.copy(env_example, base / ".env")
+    try:
+        written = install_templates(base)
+    except KestrelError as exc:
+        _fail(exc)
+        return
+    for target in written:
+        console.print(f"wrote {target.relative_to(base).as_posix()}")
     console.print(f"initialised {base}")
     doctor(json_out=False)
 
@@ -95,7 +94,7 @@ def doctor(json_out: bool = typer.Option(False, "--json", help="Machine-readable
     from kestrel.config import Secrets
     from kestrel.data.cache import Manifest, ParquetCache
 
-    secrets = Secrets()
+    secrets = Secrets.load()
     cache = ParquetCache(Path("data/cache"), Manifest(Path("data/manifest.json")))
     usage = shutil.disk_usage(Path.cwd())
     report: dict[str, Any] = {
@@ -170,7 +169,7 @@ def data_fetch(
     try:
         cfg = DataConfig(source=source)
         uni = load_universe(universe)
-        secrets = Secrets()
+        secrets = Secrets.load()
         key = None
         if secrets.apca_api_key_id and secrets.apca_api_secret_key:
             key = (
@@ -469,7 +468,7 @@ def run(
     try:
         cfg = load_run_config(config)
         configure_logging(Path("logs"))
-        secrets = Secrets()
+        secrets = Secrets.load()
         # Refuse a strategy whose last validation verdict was fail.
         verdicts = sorted(
             Path(cfg.reports_dir).glob(f"{cfg.strategy.name}-{cfg.market}-*/validation.json")
