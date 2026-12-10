@@ -256,7 +256,7 @@ class QueuedTransport:
 
     def _enqueue(self, job: _Job) -> None:
         with self._lock:
-            if self._closing:
+            if self._closing or self.worker.closed:
                 self.dropped += 1
                 log.warning("telegram_send_after_close", kind=job.kind)
                 return

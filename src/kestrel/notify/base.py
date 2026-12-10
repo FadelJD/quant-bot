@@ -49,6 +49,8 @@ DEFAULT_SEVERITY: dict[str, Severity] = {
 RATE_LIMIT_EXEMPT: frozenset[str] = frozenset({"halt", "dead_man"})
 """Alert types that are never rate-limited."""
 
+_RESERVED_LOG_KEYS = frozenset({"event", "alert_type", "title", "body", "level", "logger"})
+
 
 @dataclass(frozen=True)
 class Alert:
@@ -116,8 +118,11 @@ class ConsoleNotifier:
     name = "console"
 
     def send(self, alert: Alert) -> bool:
-        """Log the alert."""
-        payload = {"alert_type": alert.type, "title": alert.title, "body": alert.body, **alert.meta}
+        """Log the alert. Meta keys never override the alert's own fields."""
+        payload: dict[str, str] = {
+            (k if k not in _RESERVED_LOG_KEYS else f"meta_{k}"): v for k, v in alert.meta.items()
+        }
+        payload.update(alert_type=alert.type, title=alert.title, body=alert.body)
         if alert.level == "critical":
             log.critical("alert", **payload)
         elif alert.level == "warning":

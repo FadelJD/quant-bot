@@ -79,6 +79,29 @@ def uv() -> str:
     return path
 
 
+CHECK_TIMEOUT_S = 60.0
+
+
+def with_timeout(fn: Callable[[], str], timeout: float) -> str:
+    """Run one check in a daemon thread so a regression that blocks fails instead of hanging."""
+    result: dict[str, Any] = {}
+
+    def target() -> None:
+        try:
+            result["detail"] = fn()
+        except BaseException as exc:  # noqa: BLE001 - handed back to the caller below
+            result["error"] = exc
+
+    thread = threading.Thread(target=target, name="check-02f-runner", daemon=True)
+    thread.start()
+    thread.join(timeout)
+    if thread.is_alive():
+        raise CheckError(f"timed out after {timeout:.0f}s: a call blocked the caller")
+    if "error" in result:
+        raise result["error"]
+    return str(result["detail"])
+
+
 def wait_until(cond: Callable[[], bool], timeout: float = 10.0) -> bool:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
@@ -440,6 +463,9 @@ def check_selection() -> str:
     expect(len(rec.messages) == 1, f"telegram must be rate-limited, got {len(rec.messages)}")
     expect(rec.messages[0][0] == ALLOWED, "sent to the configured chat id")
     expect(rec.messages[0][1].startswith("WARNING: adapter errors"), "severity prefix")
+    with capture_logs() as logs:
+        ok = ConsoleNotifier().send(Alert("info", "t", "b", meta={"event": "x", "title": "y"}))
+    expect(ok and logs[-1]["title"] == "t" and logs[-1]["meta_event"] == "x", "meta collision")
     close_notifier(comp)
     expect(rec.closed, "close_notifier reaches the transport")
     expect(not GUARD["bot_constructed"], "a PTB Bot was constructed")
@@ -999,7 +1025,7 @@ def main(argv: list[str] | None = None) -> int:
                 continue
             t0 = time.perf_counter()
             try:
-                detail, ok = fn(), True
+                detail, ok = with_timeout(fn, 900.0 if static else CHECK_TIMEOUT_S), True
             except CheckError as exc:
                 detail, ok = str(exc), False
             except Exception as exc:  # noqa: BLE001 - any crash is a failed check
