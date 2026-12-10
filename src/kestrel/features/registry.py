@@ -13,6 +13,7 @@ name (``macd``) is allowed only for families with defaults and resolves to the c
 
 from __future__ import annotations
 
+import functools
 import math
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
@@ -87,6 +88,7 @@ class FeatureSpec:
 
 
 FEATURES: dict[str, FeatureSpec] = {}
+_VERSION = [0]  # bumped on every registration into FEATURES; keys the parse and resolve caches
 
 
 def feature_name(family: str, params: Iterable[float]) -> str:
@@ -196,6 +198,8 @@ def register(
                 if err:
                     raise ConfigError(f"feature family {family!r}: {label} invalid: {err}")
         reg[family] = spec
+        if reg is FEATURES:
+            _VERSION[0] += 1
         return fn
 
     return deco
@@ -219,7 +223,18 @@ def parse_feature_name(
         ConfigError: Unknown family, wrong parameter count, non-numeric, out-of-range or
             non-canonical parameters. The message names the feature.
     """
-    reg = FEATURES if registry is None else registry
+    if registry is None:
+        return _parse_default(name, _VERSION[0])
+    return _parse(name, registry)
+
+
+@functools.lru_cache(maxsize=4096)
+def _parse_default(name: str, version: int) -> tuple[FeatureSpec, Params]:
+    """Memoised parse against :data:`FEATURES`; ``version`` changes on every registration."""
+    return _parse(name, FEATURES)
+
+
+def _parse(name: str, reg: Mapping[str, FeatureSpec]) -> tuple[FeatureSpec, Params]:
     for family in sorted(reg, key=len, reverse=True):
         if name != family and not name.startswith(family + "_"):
             continue
@@ -273,6 +288,19 @@ def resolve(
     Raises:
         ConfigError: An unknown or malformed name, or a dependency cycle (the message lists it).
     """
+    if registry is None:
+        return list(_resolve_default(tuple(names), _VERSION[0]))
+    return _resolve(names, registry)
+
+
+@functools.lru_cache(maxsize=1024)
+def _resolve_default(names: tuple[str, ...], version: int) -> tuple[str, ...]:
+    return tuple(_resolve(names, None))
+
+
+def _resolve(
+    names: list[str] | tuple[str, ...], registry: Mapping[str, FeatureSpec] | None
+) -> list[str]:
     out: list[str] = []
     done: set[str] = set()
     path: list[str] = []

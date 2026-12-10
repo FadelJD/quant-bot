@@ -502,16 +502,19 @@ def rsi(df: pd.DataFrame, p: Params, per_year: float) -> pd.DataFrame:
           9     11.300000     59.235202
     """
     n = int(p[0])
-    delta = df["close"].diff()
-    gain = delta.clip(lower=0.0)
-    loss = (-delta).clip(lower=0.0)
-    avg_gain = _wilder(gain, n)
-    avg_loss = _wilder(loss, n)
-    rs = avg_gain / avg_loss.where(avg_loss > 0)
-    out = (100.0 - 100.0 / (1.0 + rs)).where(avg_loss > 0)
-    out = out.where(~((avg_loss <= 0) & (avg_gain > 0)), 100.0)
-    out = out.where(~((avg_loss <= 0) & (avg_gain <= 0)), 50.0)
-    df[feature_name("rsi", p)] = out.where(avg_gain.notna() & avg_loss.notna())
+    close = df["close"].to_numpy(dtype=float)
+    delta = np.empty(len(close))
+    delta[:1] = np.nan
+    delta[1:] = close[1:] - close[:-1]
+    with np.errstate(invalid="ignore"):
+        gain = np.where(np.isnan(delta), np.nan, np.maximum(delta, 0.0))
+        loss = np.where(np.isnan(delta), np.nan, np.maximum(-delta, 0.0))
+    g = _wilder(pd.Series(gain, index=df.index), n).to_numpy()
+    lo = _wilder(pd.Series(loss, index=df.index), n).to_numpy()
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = np.where(lo > 0, 100.0 - 100.0 / (1.0 + g / lo), np.where(g > 0, 100.0, 50.0))
+    out[np.isnan(g) | np.isnan(lo)] = np.nan
+    df[feature_name("rsi", p)] = out
     return df
 
 

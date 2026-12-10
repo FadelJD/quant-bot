@@ -1,16 +1,23 @@
 """Build the feature frame for every symbol, once per run, with an in-memory cache.
 
 Cache key: ``(symbol, timeframe, spec hash, n_rows, last_ts)``, plus the first timestamp and a
-content digest of the input frame, so a revised bar never returns stale features. The cache is
-capped (least recently used entries go first) and can be emptied with :meth:`FeatureBuilder.clear`.
+digest of the index and numeric columns, so a revised bar never returns stale features. The cache
+is capped (least recently used entries go first) and can be emptied with
+:meth:`FeatureBuilder.clear`.
 
 Incremental append (the live loop): when a symbol's frame is a previously built frame plus one or a
 few new bars at the end (the start may have moved forward, as with a sliding window), only the last
-``lookback + k`` rows are recomputed and the new rows are appended. This applies to window
-features only; a feature list with a recursive smoother (EMA, MACD, ADX, RSI) is always recomputed
-in full, because a recursion restarted on a short tail does not reproduce the full-history value.
+``lookback + k`` rows are recomputed and the ``k`` new rows are appended. This applies when:
+
+- every feature in the list is a window feature: a list with a recursive smoother (EMA, MACD, ADX,
+  RSI) is always recomputed in full, because a recursion restarted on a short tail does not
+  reproduce the full-history value;
+- the numeric values of the rows the two frames share are identical (no revised bar);
+- the recomputed tail is at most half the frame; otherwise a full build costs about the same.
+
 Rows a fresh computation would leave NaN (inside each feature's lookback from the frame's start)
-are NaN in the appended result too, so both paths return the same frame.
+are NaN in the appended result too, so both paths return the same frame (to floating-point
+rounding of the rolling sums).
 """
 
 from __future__ import annotations
@@ -87,9 +94,25 @@ def _check_frame(frame: pd.DataFrame, names: list[str]) -> None:
         raise DataError(f"feature input frame lacks columns {missing} needed by {names}")
 
 
+def _numeric_columns(frame: pd.DataFrame) -> list[str]:
+    return [str(c) for c, dtype in frame.dtypes.items() if dtype.kind in "fiub"]
+
+
+def _index_bytes(index: pd.Index) -> bytes:
+    if isinstance(index, pd.DatetimeIndex):
+        return bytes(index.asi8.tobytes())
+    return bytes(pd.util.hash_pandas_object(index).to_numpy().tobytes())
+
+
 def _digest(frame: pd.DataFrame) -> str:
-    hashed = pd.util.hash_pandas_object(frame, index=True).to_numpy()
-    return hashlib.sha256(hashed.tobytes()).hexdigest()[:16]
+    """Digest of the index, the numeric column names and their values."""
+    numeric = _numeric_columns(frame)
+    h = hashlib.sha256(_index_bytes(frame.index))
+    h.update("|".join(map(str, numeric)).encode())
+    if numeric:
+        values = np.ascontiguousarray(frame[numeric].to_numpy(dtype=float))
+        h.update(values.tobytes())
+    return h.hexdigest()[:16]
 
 
 def _key(symbol: str, timeframe: str, shash: str, frame: pd.DataFrame) -> CacheKey:
@@ -112,6 +135,9 @@ class FeatureBuilder:
             per_year: Bars per year passed to every feature (``RunConfig.annualisation``).
             max_entries: Cap on cached per-symbol frames (and, separately, on cached
                 cross-sectional universes); the least recently used go first.
+
+        Raises:
+            ValueError: ``max_entries`` below 1.
         """
         if max_entries < 1:
             raise ValueError(f"max_entries must be at least 1, got {max_entries}")
@@ -234,21 +260,22 @@ class FeatureBuilder:
         prev = self._cache.get(prev_key)
         if prev is None or len(prev) == 0:
             return None
-        prev_last = prev.index[-1]
-        pos = int(frame.index.searchsorted(prev_last, side="left"))
-        if pos >= len(frame) - 1 or frame.index[pos] != prev_last:
+        pos = int(frame.index.searchsorted(prev.index[-1], side="left"))
+        if pos >= len(frame) - 1 or frame.index[pos] != prev.index[-1] or pos + 1 > len(prev):
             return None
         k = len(frame) - 1 - pos  # new rows
         tail_len = lookback_of(names) + k
-        if tail_len >= len(frame) or pos + 1 > len(prev):
+        if 2 * tail_len > len(frame):
             return None
-        old_part = frame.iloc[: pos + 1]
         carried = prev.iloc[len(prev) - (pos + 1) :]
-        if not carried.index.equals(old_part.index) or not _same_values(
-            old_part, carried[list(frame.columns)]
-        ):
+        if not carried.index.equals(frame.index[: pos + 1]):
             return None
-        _check_frame(frame, names)
+        numeric = _numeric_columns(frame)
+        if any(c not in carried.columns for c in numeric):
+            return None
+        old = frame[numeric].iloc[: pos + 1].to_numpy(dtype=float)
+        if not np.array_equal(old, carried[numeric].to_numpy(dtype=float), equal_nan=True):
+            return None
         tail = build_features(frame.iloc[-tail_len:], names, per_year=self.per_year)
         appended = pd.concat([carried, tail.iloc[-k:]])
         # Match a fresh computation: rows inside each feature's lookback from the frame's start.
@@ -261,17 +288,3 @@ class FeatureBuilder:
                     appended[col] = appended[col].where(row >= blank)
         self._cache.pop(prev_key, None)
         return appended
-
-
-def _same_values(a: pd.DataFrame, b: pd.DataFrame) -> bool:
-    """True when two equally shaped frames hold the same values (NaN equal to NaN)."""
-    if a.shape != b.shape:
-        return False
-    for col in a.columns:
-        x, y = a[col].to_numpy(), b[col].to_numpy()
-        if x.dtype.kind in "fc" or y.dtype.kind in "fc":
-            if not np.array_equal(x.astype(float), y.astype(float), equal_nan=True):
-                return False
-        elif not np.array_equal(x, y):
-            return False
-    return True
