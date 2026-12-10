@@ -3,7 +3,7 @@
 # universes are a v2 item (see docs/KNOWLEDGE_BASE.md).
 market: crypto
 as_of: "2026-11-05"
-note: "Owner to confirm (OWNER_TODO). Stablecoins excluded."
+note: "Static list, survivorship bias: coins that died before as_of are missing. Stablecoins excluded. Owner to confirm (OWNER_TODO)."
 symbols:
   - BTC/USDT
   - ETH/USDT
