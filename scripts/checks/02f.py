@@ -973,6 +973,29 @@ def check_statestore_compat() -> str:
     return "every read command works on an empty StateStore"
 
 
+def check_handoff() -> str:
+    path = ROOT / "docs" / "handoff" / "02f.md"
+    expect(path.is_file(), "docs/handoff/02f.md missing")
+    text = path.read_text(encoding="utf-8")
+    headings = (
+        "Summary line",
+        "Done:",
+        "Not done and why:",
+        "Defects closed",
+        "Contract changes",
+        "Dependency requests",
+        "Requests for other owners:",
+        "Owner decisions",
+        "Decisions (",
+        "Owner checks",
+        "Smoke gate",
+    )
+    missing = [h for h in headings if h not in text]
+    expect(not missing, f"handoff lacks {missing}")
+    expect("D12" in text and "d12-nonblocking" in text, "handoff does not name the D12 check")
+    return "docs/handoff/02f.md has every template heading and names the D12 checks"
+
+
 def check_no_network() -> str:
     expect(not GUARD["bot_constructed"], f"PTB Bot constructed: {GUARD['bot_constructed']}")
     expect(not GUARD["connects"], f"network connects attempted: {GUARD['connects']}")
@@ -1003,6 +1026,7 @@ CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("unknown-chat", check_unknown_chat, False),
     ("bot-resilience", check_bot_resilience, False),
     ("statestore-compat", check_statestore_compat, False),
+    ("handoff", check_handoff, False),
     ("no-network", check_no_network, False),
 )
 
