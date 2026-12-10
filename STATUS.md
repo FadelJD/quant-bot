@@ -35,8 +35,8 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | Wave | Plan | Branch | PR | State |
 | --- | --- | --- | --- | --- |
 | 1 | 01 foundation | `feat/01_foundation` | #1 | merged; checks/01 green on develop |
-| 2 | 02a data | `feat/02a_data_layer` | - | lane told to wrap up and push; check `docs/handoff/02a.md` on the branch |
-| 2 | 02b features | `feat/02b_features_strategies` | - | lane told to wrap up and push; check `docs/handoff/02b.md` and `scripts/checks/02b.py` on the branch |
+| 2 | 02a data | `feat/02a_data_layer` | - | lane done (12d432d, develop already merged in); pre-merge gate not run yet |
+| 2 | 02b features | `feat/02b_features_strategies` | - | lane done (27dd5eb); pre-merge gate not run yet |
 | 2 | 02c backtest | `feat/02c_backtest_engine` | - | lane done (b88cdf8); pre-merge gate not run yet |
 | 2 | 02d risk | `feat/02d_risk_layer` | - | lane done (a28c36e); pre-merge gate passed; one plan line parked (see Parked) |
 | 2 | 02e adapters | `feat/02e_execution_adapters` | #4 | lane done (c49eeca); pre-merge gate passed; PR open, CI not yet checked |
@@ -66,14 +66,13 @@ Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]`, `docs/orch
 <plan> <branch> "<title>"`, `docs/orchestration/ci_wait.sh <pr>`. Set `KESTREL_SCRATCH` to a scratch
 folder. Requests to apply: `docs/orchestration/requests.md` (status `open`).
 
-1. Check 02a and 02b: on each `origin/feat/...` branch, does `docs/handoff/<id>.md` say the plan
-   is complete, and does `scripts/checks/<id>.py` exist? If not, relaunch that lane with
-   `docs/orchestration/lane_brief_template.md` and the matching section of
-   `docs/orchestration/wave2_lane_notes.md`, telling it to continue from its pushed branch.
+1. All seven wave 2 lanes finished and pushed (handoff notes and check scripts on each branch).
+   No lane agent is running. Nothing needs relaunching.
 2. PR #4 (02e): `ci_wait.sh 4`; if the four test jobs pass, merge, then `merge_gate.sh post 02e`.
 3. 02d: `open_pr.sh 02d feat/02d_risk_layer "feat: plan 02d risk layer"`, CI, merge, post gate.
 4. 02b, then 02c, then 02a: `merge_gate.sh pre`, open PR, CI, merge, post gate. (02c calls
-   02b's and 02d's APIs, so it goes after them.)
+   02b's and 02d's APIs, so it goes after them.) 02d's pre-merge gate passed at 4cc2404; re-run it
+   if `develop` has moved.
 5. Apply the `open` requests in `docs/orchestration/requests.md` that belong to the orchestrator
    (round_qty tolerance, safety-adapters flip, OKX out of env.example, region helper non-JSON,
    CONTRACTS entries for risk and backtest), re-running checks 02c and 02d after the round_qty fix.

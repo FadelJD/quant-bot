@@ -34,3 +34,17 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02c | 03c | `profit_factor` None shown as "n/a"; show result banners; add `n_round_trips` and `avg_bars_held` | passed to 03c |
 | 02c | 03a | Monte Carlo on round-trip PnL; validation uses windowed `run(start, end)` | passed to 03a |
 | 02c | 03d | Batched `predict` across symbols; document xs_rank's second seed | passed to 03d |
+| 02a | 02b `features/builder.py` | `build_features` drops the internal `filled` column (`strip_internal`) so strategies never see it | open (orchestrator, after 02a and 02b merge) |
+| 02a | 04a `cli.py` | `data fetch` prints the fetch count; `data check` reads the real config (D10) and takes `--against`; `kestrel run` passes `purpose="live"` | passed to 04a |
+| 02a | 03b | Live bars through `DataService` with `purpose="live"` (D21); a filled last bar raises the stale-data alert | passed to 03b |
+| 02a | 03c | Report data manifest from `DataService.data_manifest()` | passed to 03c |
+| 02a | 04a, 02g | Data fingerprint: prefer `DataService.fingerprint()` over `manifest_fingerprint()` (which changes on every re-fetch) | passed to 04a |
+| 02a | 01 `errors.py` | `_http_status`: read each attribute inside try/except (alpaca-py `APIError.code` crashes on an HTML 403); same issue as 02e's request | open (orchestrator) |
+| 02a | 02c | Optional: reuse `read_market_meta` and `check_market_meta` | open (optional, orchestrator) |
+| 02a | 04b `docs/CONTRACTS.md` | One-line notes on data conventions | passed to 04b |
+| 02b | 03a | Build the lookahead audit on `find_lookahead` (worked example in `scripts/checks/02b.py`) | passed to 03a |
+| 02b | 03b | Persist strategy state with `state_to_json`/`state_from_json`; fetch enough history that recursive indicators (RSI, ADX) match the backtest | passed to 03b |
+| 02b | 03d | `xs_rank`'s 11 params need descriptions and upper bounds | passed to 03d |
+| 02b | 04a | `kestrel features list` prints `feature_table()` | passed to 04a |
+| 02b | 04b `docs/CONTRACTS.md` | Add `assert_causal`/`find_lookahead` and the new Strategy helpers | passed to 04b |
+| 02b | 04c | Strategy docs and the template path | passed to 04c |
