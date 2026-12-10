@@ -4,16 +4,16 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-10
+Last updated: 2026-12-10 (main and develop created at f9690ce)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 0 (pre-flight setup) |
-| Plan | none yet |
-| Branch | `claude/new-session-u3eief` |
-| Next command | Create `main` and `develop` at this head, then start plan 01 on `feat/01_foundation` |
+| Wave | 1 |
+| Plan | 01 foundation (lane agent running in its own worktree) |
+| Branch | `feat/01_foundation` (lane), `develop` (integration) |
+| Next command | When `feat/01_foundation` is pushed and its report is in: open PR into `develop`, run the merge gate (master index section 6), merge, then launch the seven wave-2 lanes. If no lane agent is running (fresh session), check `git log origin/feat/01_foundation`; if it is incomplete, re-run plan 01 from that branch. |
 
 ## Branch map
 
@@ -34,7 +34,7 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 | Wave | Plan | Branch | PR | State |
 | --- | --- | --- | --- | --- |
-| 1 | 01 foundation | `feat/01_foundation` | - | not started |
+| 1 | 01 foundation | `feat/01_foundation` | - | in progress |
 | 2 | 02a data | `feat/02a_data_layer` | - | not started |
 | 2 | 02b features | `feat/02b_features_strategies` | - | not started |
 | 2 | 02c backtest | `feat/02c_backtest_engine` | - | not started |
