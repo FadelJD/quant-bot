@@ -55,7 +55,9 @@ class DataService:
         """Build a service from config, choosing the source by ``cfg.source``."""
         base = root or Path.cwd()
         cache_dir = cfg.cache_dir if cfg.cache_dir.is_absolute() else base / cfg.cache_dir
-        manifest_path = cfg.manifest_path if cfg.manifest_path.is_absolute() else base / cfg.manifest_path
+        manifest_path = (
+            cfg.manifest_path if cfg.manifest_path.is_absolute() else base / cfg.manifest_path
+        )
         cache = ParquetCache(cache_dir, Manifest(manifest_path), cfg.max_partition_mb)
         source: BarSource
         if cfg.source == "synthetic":
@@ -69,7 +71,9 @@ class DataService:
             source = CcxtSource(cfg.exchange, rate_per_second=cfg.rate_limit_per_second)
         elif cfg.source == "alpaca":
             if alpaca_key is None:
-                raise ConfigError("data.source alpaca needs APCA_API_KEY_ID and APCA_API_SECRET_KEY")
+                raise ConfigError(
+                    "data.source alpaca needs APCA_API_KEY_ID and APCA_API_SECRET_KEY"
+                )
             source = AlpacaSource(market, *alpaca_key)
         elif cfg.source == "yfinance":
             source = YFinanceSource()
@@ -124,13 +128,21 @@ class DataService:
         window = cached[(cached.index >= pd.Timestamp(s)) & (cached.index <= pd.Timestamp(e))]
         if window.empty:
             raise DataError(f"no bars for {symbol} {timeframe} between {s} and {e}")
-        return validate_ohlcv(window, timeframe=timeframe, market=self.market, allow_gaps=self.allow_gaps)
+        return validate_ohlcv(
+            window, timeframe=timeframe, market=self.market, allow_gaps=self.allow_gaps
+        )
 
     def _fetch(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:
         if end < start:
             return pd.DataFrame()
         self.fetch_calls += 1
-        log.info("fetch", symbol=symbol, timeframe=timeframe, start=start.isoformat(), end=end.isoformat())
+        log.info(
+            "fetch",
+            symbol=symbol,
+            timeframe=timeframe,
+            start=start.isoformat(),
+            end=end.isoformat(),
+        )
         frame = self.source.fetch(symbol, timeframe, start, end)
         return frame
 
@@ -158,10 +170,13 @@ class DataService:
             detail = ""
             try:
                 validate_ohlcv(frame, timeframe=timeframe, market=market, allow_gaps=True)
-                gaps = find_gaps(frame.index, timeframe, market)
+                gaps = find_gaps(pd.DatetimeIndex(frame.index), timeframe, market)
                 if gaps.has_gaps:
                     status = "gaps"
-                    detail = f"{gaps.n_gaps} gap(s), largest {gaps.largest_bars} bars, first {gaps.locations[0]}"
+                    detail = (
+                        f"{gaps.n_gaps} gap(s), largest {gaps.largest_bars} bars, "
+                        f"first {gaps.locations[0]}"
+                    )
             except DataError as exc:
                 status = "invalid"
                 detail = str(exc)
@@ -170,7 +185,7 @@ class DataService:
                     "market": market,
                     "symbol": symbol,
                     "timeframe": timeframe,
-                    "rows": int(len(frame)),
+                    "rows": len(frame),
                     "first": frame.index[0].isoformat() if len(frame) else None,
                     "last": frame.index[-1].isoformat() if len(frame) else None,
                     "status": status,

@@ -22,7 +22,9 @@ class Window:
     oos_end: pd.Timestamp
 
 
-def walk_forward_windows(index: Sequence[pd.Timestamp], n_windows: int, mode: str = "rolling") -> list[Window]:
+def walk_forward_windows(
+    index: Sequence[pd.Timestamp], n_windows: int, mode: str = "rolling"
+) -> list[Window]:
     """Tile ``index`` into ``n_windows`` out-of-sample windows that do not overlap.
 
     The period is split into ``n_windows + 1`` equal slices. Window ``k`` tests on slice

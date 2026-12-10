@@ -49,17 +49,28 @@ class NewsApiSource:
     def headlines(self, query: str, limit: int) -> list[Headline]:
         """Fetch headlines; on any failure return an empty list with one warning."""
         try:
-            r = self._http.get("https://newsapi.org/v2/everything", params={"q": query, "pageSize": limit, "sortBy": "publishedAt", "language": "en"}, headers={"X-Api-Key": self._key})
+            r = self._http.get(
+                "https://newsapi.org/v2/everything",
+                params={"q": query, "pageSize": limit, "sortBy": "publishedAt", "language": "en"},
+                headers={"X-Api-Key": self._key},
+            )
             r.raise_for_status()
             arts = r.json().get("articles", [])
         except Exception as exc:  # noqa: BLE001
             log.warning("news_failed", error=str(exc))
             return []
-        return [Headline(a.get("title", ""), (a.get("source") or {}).get("name", ""), a.get("url", "")) for a in arts[:limit]]
+        return [
+            Headline(a.get("title", ""), (a.get("source") or {}).get("name", ""), a.get("url", ""))
+            for a in arts[:limit]
+        ]
 
 
 def build_news_source(cfg: NewsConfig, secrets: Secrets) -> NewsSource | None:
     """Return a source when enabled and keyed, else ``None``."""
-    if not cfg.enabled or not secrets.has("kestrel_news_api_key") or secrets.kestrel_news_api_key is None:
+    if (
+        not cfg.enabled
+        or not secrets.has("kestrel_news_api_key")
+        or secrets.kestrel_news_api_key is None
+    ):
         return None
     return NewsApiSource(secrets.kestrel_news_api_key.get_secret_value())

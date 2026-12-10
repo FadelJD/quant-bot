@@ -83,7 +83,8 @@ def parse_feature_name(name: str) -> tuple[FeatureSpec, tuple[float, ...]]:
                 return spec, spec.defaults
             if len(raw) != spec.n_params:
                 raise ConfigError(
-                    f"feature {name!r}: family {family!r} takes {spec.n_params} parameter(s), got {len(raw)}"
+                    f"feature {name!r}: family {family!r} takes {spec.n_params} parameter(s), "
+                    f"got {len(raw)}"
                 )
             try:
                 params = tuple(float(p) for p in raw)

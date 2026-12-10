@@ -63,7 +63,7 @@ def max_drawdown(equity: pd.Series | np.ndarray) -> tuple[float, int]:
     for flag in under:
         run = run + 1 if flag else 0
         longest = max(longest, run)
-    return float(dd.min()), int(longest)
+    return float(np.min(dd)), int(longest)
 
 
 def cagr(equity: pd.Series | np.ndarray, per_year: float) -> float:
@@ -94,27 +94,39 @@ def skew_kurt(returns: pd.Series | np.ndarray) -> tuple[float, float]:
 def trade_stats(trades: pd.DataFrame) -> dict[str, Any]:
     """Hit rate, average win and loss, profit factor over closing (sell) trades."""
     if trades.empty:
-        return {"n_trades": 0, "n_round_trips": 0, "hit_rate": 0.0, "avg_win": 0.0, "avg_loss": 0.0, "profit_factor": 0.0}
+        return {
+            "n_trades": 0,
+            "n_round_trips": 0,
+            "hit_rate": 0.0,
+            "avg_win": 0.0,
+            "avg_loss": 0.0,
+            "profit_factor": 0.0,
+        }
     sells = trades[trades["side"] == "sell"]
     pnl = sells["realised_pnl"].to_numpy(dtype=float) if len(sells) else np.empty(0)
     wins = pnl[pnl > 0]
     losses = pnl[pnl < 0]
     return {
-        "n_trades": int(len(trades)),
-        "n_round_trips": int(len(sells)),
+        "n_trades": len(trades),
+        "n_round_trips": len(sells),
         "hit_rate": float(len(wins) / len(pnl)) if len(pnl) else 0.0,
         "avg_win": float(wins.mean()) if len(wins) else 0.0,
         "avg_loss": float(losses.mean()) if len(losses) else 0.0,
-        "profit_factor": float(wins.sum() / abs(losses.sum())) if len(losses) and losses.sum() != 0 else (float("inf") if len(wins) else 0.0),
+        "profit_factor": float(wins.sum() / abs(losses.sum()))
+        if len(losses) and losses.sum() != 0
+        else (float("inf") if len(wins) else 0.0),
     }
 
 
-def performance_by_regime(returns: pd.Series, regimes: pd.DataFrame | None, per_year: float) -> dict[str, dict[str, float]]:
+def performance_by_regime(
+    returns: pd.Series, regimes: pd.DataFrame | None, per_year: float
+) -> dict[str, dict[str, float]]:
     """Sharpe and total return of the portfolio inside each regime label.
 
     Args:
         returns: Per-bar portfolio returns.
-        regimes: Frame indexed like ``returns`` with one column per regime flag (e.g. ``vol_regime``).
+        regimes: Frame indexed like ``returns`` with one column per regime flag
+            (e.g. ``vol_regime``).
         per_year: Bars per year.
 
     Returns:
@@ -128,13 +140,21 @@ def performance_by_regime(returns: pd.Series, regimes: pd.DataFrame | None, per_
         for val, group in returns.groupby(aligned[col]):
             if len(group) < 2:
                 continue
-            key = f"{col}={int(val) if float(val).is_integer() else val}"
+            key = f"{col}={_regime_label(val)}"
             out[key] = {
                 "sharpe": sharpe(group, per_year),
-                "total_return": float((1 + group).prod() - 1),
+                # nanprod matches Series.prod(skipna=True).
+                "total_return": float(np.nanprod(1.0 + group.to_numpy(dtype=float)) - 1.0),
                 "n_bars": float(len(group)),
             }
     return out
+
+
+def _regime_label(val: object) -> str:
+    """Render a regime value as text: whole numbers without a decimal point (``1`` not ``1.0``)."""
+    if isinstance(val, int | float | np.integer | np.floating) and float(val).is_integer():
+        return str(int(val))
+    return str(val)
 
 
 def monthly_returns(equity: pd.Series) -> pd.DataFrame:
@@ -144,7 +164,8 @@ def monthly_returns(equity: pd.Series) -> pd.DataFrame:
     r = equity.resample("ME").last().pct_change().dropna()
     if r.empty:
         return pd.DataFrame()
-    table = pd.DataFrame({"year": r.index.year, "month": r.index.month, "ret": r.to_numpy()})
+    idx = pd.DatetimeIndex(r.index)
+    table = pd.DataFrame({"year": idx.year, "month": idx.month, "ret": r.to_numpy()})
     return table.pivot(index="year", columns="month", values="ret")
 
 
@@ -167,7 +188,7 @@ def compute_metrics(
     mdd, mdd_dur = max_drawdown(equity)
     growth = cagr(equity, per_year)
     sk, ku = skew_kurt(r)
-    n_bars = int(len(equity))
+    n_bars = len(equity)
     years = max(n_bars / per_year, 1e-9)
     mean_eq = float(equity.mean()) if n_bars else initial_cash
     gross_pnl = float(equity.iloc[-1] - initial_cash + fees_paid + slippage_paid) if n_bars else 0.0
@@ -190,7 +211,9 @@ def compute_metrics(
         "skew": sk,
         "kurtosis": ku,
         **ts,
-        "turnover_annual": float((gross_buys + gross_sells) / 2.0 / mean_eq / years) if mean_eq > 0 else 0.0,
+        "turnover_annual": float((gross_buys + gross_sells) / 2.0 / mean_eq / years)
+        if mean_eq > 0
+        else 0.0,
         "exposure": exposure,
         "fees_paid": float(fees_paid),
         "slippage_paid": float(slippage_paid),

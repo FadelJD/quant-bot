@@ -41,7 +41,9 @@ class InstanceLock:
             except ValueError:
                 other = 0
             if other and self._alive(other) and other != os.getpid():
-                raise ConfigError(f"another kestrel instance (pid {other}) holds {self.path}") from None
+                raise ConfigError(
+                    f"another kestrel instance (pid {other}) holds {self.path}"
+                ) from None
             self.path.unlink(missing_ok=True)
             fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
         with os.fdopen(fd, "w", encoding="utf-8") as fh:

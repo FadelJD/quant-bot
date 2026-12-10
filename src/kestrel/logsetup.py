@@ -1,4 +1,7 @@
-"""structlog configuration: JSON lines on disk, pretty console in the foreground, secrets redacted."""
+"""structlog configuration: JSON lines on disk, pretty console in the foreground.
+
+Secrets are redacted before any event is written.
+"""
 
 from __future__ import annotations
 
@@ -30,7 +33,7 @@ def redact(value: str) -> str:
 def redact_processor(
     _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
 ) -> MutableMapping[str, Any]:
-    """structlog processor that masks secret-looking keys and values in every event."""
+    """Structlog processor that masks secret-looking keys and values in every event."""
     for key in list(event_dict):
         val = event_dict[key]
         if _REDACT_KEYS.search(key):

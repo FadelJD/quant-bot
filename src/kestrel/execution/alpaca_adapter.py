@@ -68,29 +68,47 @@ class AlpacaAdapter:
             if self.market == "equities":
                 from alpaca.data.requests import StockLatestQuoteRequest
 
-                q = self._source.client.get_stock_latest_quote(StockLatestQuoteRequest(symbol_or_symbols=symbol))[symbol]
+                q = self._source.client.get_stock_latest_quote(
+                    StockLatestQuoteRequest(symbol_or_symbols=symbol)
+                )[symbol]
             else:
                 from alpaca.data.requests import CryptoLatestQuoteRequest
 
-                q = self._source.client.get_crypto_latest_quote(CryptoLatestQuoteRequest(symbol_or_symbols=symbol))[symbol]
-        except Exception as exc:  # noqa: BLE001
+                q = self._source.client.get_crypto_latest_quote(
+                    CryptoLatestQuoteRequest(symbol_or_symbols=symbol)
+                )[symbol]
+        except Exception as exc:
             raise self._translate(exc) from exc
-        return Quote(symbol, Decimal(str(q.bid_price)), Decimal(str(q.ask_price)), ensure_utc(q.timestamp))
+        return Quote(
+            symbol, Decimal(str(q.bid_price)), Decimal(str(q.ask_price)), ensure_utc(q.timestamp)
+        )
 
     def get_positions(self) -> list[Position]:
         """Open positions."""
         try:
             raw = self.client.get_all_positions()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
-        return [Position(p.symbol, Decimal(str(p.qty)), Decimal(str(p.avg_entry_price)), Decimal(str(p.market_value))) for p in raw]
+        if isinstance(raw, dict):
+            raise AdapterError("alpaca returned raw data for positions; expected models")
+        return [
+            Position(
+                p.symbol,
+                Decimal(str(p.qty)),
+                Decimal(str(p.avg_entry_price)),
+                Decimal(str(p.market_value)),
+            )
+            for p in raw
+        ]
 
     def get_balance(self) -> Balance:
         """Cash and equity from the account."""
         try:
             acct = self.client.get_account()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
+        if isinstance(acct, dict):
+            raise AdapterError("alpaca returned raw data for the account; expected a model")
         return Balance(Decimal(str(acct.cash)), Decimal(str(acct.equity)))
 
     def place_order(self, req: OrderRequest) -> Order:
@@ -113,7 +131,7 @@ class AlpacaAdapter:
             )
         except AdapterError:
             raise
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         return self._to_order(raw)
 
@@ -125,27 +143,41 @@ class AlpacaAdapter:
 
     def _to_order(self, raw: Any) -> Order:
         status = str(getattr(raw.status, "value", raw.status)).lower()
-        mapping = {"new": "new", "accepted": "open", "pending_new": "new", "partially_filled": "partially_filled", "filled": "filled", "canceled": "cancelled", "expired": "expired", "rejected": "rejected"}
+        mapping = {
+            "new": "new",
+            "accepted": "open",
+            "pending_new": "new",
+            "partially_filled": "partially_filled",
+            "filled": "filled",
+            "canceled": "cancelled",
+            "expired": "expired",
+            "rejected": "rejected",
+        }
         return Order(
-            str(raw.id), str(raw.client_order_id), str(raw.symbol), str(getattr(raw.side, "value", raw.side)).lower(),  # type: ignore[arg-type]
-            Decimal(str(raw.qty or 0)), Decimal(str(raw.filled_qty or 0)),
+            str(raw.id),
+            str(raw.client_order_id),
+            str(raw.symbol),
+            str(getattr(raw.side, "value", raw.side)).lower(),  # type: ignore[arg-type]
+            Decimal(str(raw.qty or 0)),
+            Decimal(str(raw.filled_qty or 0)),
             Decimal(str(raw.filled_avg_price)) if raw.filled_avg_price else None,
             mapping.get(status, "open"),  # type: ignore[arg-type]
-            ensure_utc(raw.submitted_at), ensure_utc(raw.updated_at or raw.submitted_at),
+            ensure_utc(raw.submitted_at),
+            ensure_utc(raw.updated_at or raw.submitted_at),
         )
 
     def cancel_order(self, order_id: str) -> None:
         """Cancel by id."""
         try:
             self.client.cancel_order_by_id(order_id)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
 
     def get_order(self, order_id: str) -> Order:
         """Fetch by id."""
         try:
             return self._to_order(self.client.get_order_by_id(order_id))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
 
     def get_open_orders(self) -> list[Order]:
@@ -155,7 +187,7 @@ class AlpacaAdapter:
 
         try:
             raw = self.client.get_orders(GetOrdersRequest(status=QueryOrderStatus.OPEN))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         return [self._to_order(r) for r in raw]
 
@@ -163,7 +195,13 @@ class AlpacaAdapter:
         """Fractional market orders, $1 minimum notional, zero commission."""
         try:
             asset = self.client.get_asset(symbol)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         fractional = bool(getattr(asset, "fractionable", False))
-        return MarketMeta(symbol=symbol, min_notional=1.0, lot_step=1e-6 if fractional else 1.0, tick_size=0.01, taker_fee=0.0)
+        return MarketMeta(
+            symbol=symbol,
+            min_notional=1.0,
+            lot_step=1e-6 if fractional else 1.0,
+            tick_size=0.01,
+            taker_fee=0.0,
+        )

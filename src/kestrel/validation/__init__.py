@@ -1,4 +1,7 @@
-"""Validation: walk-forward, purged CV, deflated Sharpe, sensitivity, Monte Carlo, bootstrap, verdict."""
+"""Validation: walk-forward, purged CV, deflated Sharpe, sensitivity, Monte Carlo, bootstrap.
+
+Each method feeds the verdict.
+"""
 
 from kestrel.validation.bootstrap import block_bootstrap_sharpe
 from kestrel.validation.deflated_sharpe import deflated_sharpe, probabilistic_sharpe

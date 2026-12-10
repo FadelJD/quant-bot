@@ -66,7 +66,9 @@ class RiskEngine:
         """Resume trading."""
         self._halt = HaltState(False)
 
-    def flatten_orders(self, positions: Mapping[str, float], prices: Mapping[str, float]) -> list[OrderIntent]:
+    def flatten_orders(
+        self, positions: Mapping[str, float], prices: Mapping[str, float]
+    ) -> list[OrderIntent]:
         """Market sells for every open position (idempotent: nothing to sell returns nothing)."""
         out: list[OrderIntent] = []
         for s, q in sorted(positions.items()):
@@ -85,16 +87,30 @@ class RiskEngine:
         day = t.date()
         if self._sod_date != day:
             self._sod_date = day
-            self.sod_equity = equity if self._sod_date is None else self.sod_equity_for_new_day(equity)
+            self.sod_equity = (
+                equity if self._sod_date is None else self.sod_equity_for_new_day(equity)
+            )
             if self._halt.halted and self._halt.until_next_day:
                 self.clear_halt()
         self.peak_equity = max(self.peak_equity, equity)
-        if self.sod_equity > 0 and equity / self.sod_equity - 1.0 <= -self.cfg.max_daily_loss:
-            if self.set_halt(f"daily loss {equity / self.sod_equity - 1.0:.2%} exceeds {self.cfg.max_daily_loss:.0%}", t, until_next_day=True):
-                return self._halt.reason
-        if self.peak_equity > 0 and equity / self.peak_equity - 1.0 <= -self.cfg.max_drawdown:
-            if self.set_halt(f"drawdown {equity / self.peak_equity - 1.0:.2%} exceeds {self.cfg.max_drawdown:.0%}", t):
-                return self._halt.reason
+        daily_breach = (
+            self.sod_equity > 0 and equity / self.sod_equity - 1.0 <= -self.cfg.max_daily_loss
+        )
+        if daily_breach and self.set_halt(
+            f"daily loss {equity / self.sod_equity - 1.0:.2%} "
+            f"exceeds {self.cfg.max_daily_loss:.0%}",
+            t,
+            until_next_day=True,
+        ):
+            return self._halt.reason
+        drawdown_breach = (
+            self.peak_equity > 0 and equity / self.peak_equity - 1.0 <= -self.cfg.max_drawdown
+        )
+        if drawdown_breach and self.set_halt(
+            f"drawdown {equity / self.peak_equity - 1.0:.2%} exceeds {self.cfg.max_drawdown:.0%}",
+            t,
+        ):
+            return self._halt.reason
         return None
 
     def sod_equity_for_new_day(self, equity_at_first_mark: float) -> float:
@@ -108,9 +124,11 @@ class RiskEngine:
     def on_adapter_error(self, ts: datetime) -> str | None:
         """Count a consecutive adapter error; halt when the limit is hit."""
         self.consecutive_adapter_errors += 1
-        if self.consecutive_adapter_errors >= self.cfg.max_consecutive_adapter_errors:
-            if self.set_halt(f"{self.consecutive_adapter_errors} consecutive adapter errors", ts):
-                return self._halt.reason
+        at_limit = self.consecutive_adapter_errors >= self.cfg.max_consecutive_adapter_errors
+        if at_limit and self.set_halt(
+            f"{self.consecutive_adapter_errors} consecutive adapter errors", ts
+        ):
+            return self._halt.reason
         return None
 
     def on_adapter_ok(self) -> None:

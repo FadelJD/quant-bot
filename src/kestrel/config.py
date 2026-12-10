@@ -7,8 +7,13 @@ environment through :class:`Secrets`, are held as ``SecretStr``, and are never s
 
 from __future__ import annotations
 
+import hashlib
+import json
+import shutil
 from datetime import UTC, date, datetime
-from pathlib import Path
+from decimal import Decimal
+from importlib import resources
+from pathlib import Path, PurePath
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -58,13 +63,47 @@ class DataConfig(_Strict):
     allow_gaps: bool = False
     max_partition_mb: int = 50
     rate_limit_per_second: float = 5.0
+    cross_check_source: str | None = None
+    """Second public source for the cross-source close check (I10), e.g. ``kraken``; off if None."""
+    cross_check_tolerance: float = Field(default=0.005, gt=0)
+    """Relative close difference above which a bar counts as divergent (0.005 = 0.5%)."""
 
 
 class StrategyConfig(_Strict):
-    """Strategy selection and its parameters (validated by the strategy's own model)."""
+    """Strategy selection and its parameters (validated by the strategy's own model).
+
+    ``params`` belongs to the strategy named in ``name``. ``params_by_name`` holds one parameter
+    block per strategy so a ``--strategy`` override picks the right block instead of reusing
+    another strategy's parameters (D04).
+    """
 
     name: str
     params: dict[str, Any] = Field(default_factory=dict)
+    params_by_name: dict[str, dict[str, Any]] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _no_conflicting_blocks(self) -> StrategyConfig:
+        block = self.params_by_name.get(self.name)
+        if self.params and block is not None and block != self.params:
+            raise ValueError(
+                f"strategy.params and strategy.params_by_name.{self.name} disagree; set one of them"
+            )
+        return self
+
+    def params_for(self, name: str) -> dict[str, Any]:
+        """Parameters for strategy ``name``.
+
+        Args:
+            name: A registered strategy name.
+
+        Returns:
+            ``params`` when ``name`` is the configured strategy and ``params`` is set, else
+            ``params_by_name[name]``, else an empty mapping (the strategy's own defaults). Never
+            another strategy's parameters.
+        """
+        if name == self.name and self.params:
+            return dict(self.params)
+        return dict(self.params_by_name.get(name, {}))
 
 
 class FeeConfig(_Strict):
@@ -92,11 +131,15 @@ class BacktestConfig(_Strict):
     fees: FeeConfig = Field(default_factory=FeeConfig)
     slippage: SlippageConfig = Field(default_factory=SlippageConfig)
     seed: int = 42
+    participation_basis: Literal["prev_bar", "fill_bar"] = "prev_bar"
+    """Which bar's volume sets slippage impact and the participation cap (D19, decision B09)."""
 
     @model_validator(mode="after")
     def _check_dates(self) -> BacktestConfig:
         if self.end <= self.start:
-            raise ValueError(f"backtest.end ({self.end}) must be after backtest.start ({self.start})")
+            raise ValueError(
+                f"backtest.end ({self.end}) must be after backtest.start ({self.start})"
+            )
         return self
 
     @property
@@ -124,8 +167,14 @@ class RiskConfig(_Strict):
     max_consecutive_adapter_errors: int = 5
     stale_data_bars: int = 2
     stale_notify_after: int = 3
+    rebalance_band: float = Field(default=0.02, ge=0.0, lt=1.0)
+    """No-trade band (I9, decision B08): skip a rebalance whose weight change is below this."""
+    backtest_halts: Literal["record", "enforce"] = "record"
+    """Backtests either record risk breaches as events or flatten and stop as live does."""
 
-    @field_validator("max_weight_per_symbol", "max_gross_exposure", "max_daily_loss", "max_drawdown")
+    @field_validator(
+        "max_weight_per_symbol", "max_gross_exposure", "max_daily_loss", "max_drawdown"
+    )
     @classmethod
     def _unit_interval(cls, v: float) -> float:
         if not 0 < v <= 1.0:
@@ -156,6 +205,12 @@ class ValidationConfig(_Strict):
     memorisation_retention: float = 0.25
     """Fraction of the original Sharpe a strategy must keep on resampled data."""
     ruin_probability_caution: float = 0.05
+    cost_stress_multiplier: float = Field(default=2.0, ge=1.0)
+    """Fees and slippage are multiplied by this for the cost stress check (I2)."""
+    lookahead_audit_bars: int = Field(default=20, ge=1)
+    """Bars sampled by the truncation-invariance lookahead audit (I3)."""
+    quick: bool = False
+    """Quick mode: fewer windows and resamples, for the default check after ``backtest``."""
 
 
 class LiveConfig(_Strict):
@@ -169,6 +224,15 @@ class LiveConfig(_Strict):
     weekly_report_day: Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"] = "mon"
     cycle_offset_s: int = 5
     """Seconds after the bar close to start a cycle, so the bar is published."""
+    heartbeat_path: Path | None = None
+    """File touched after every cycle (I6). ``None`` means ``<state_dir>/heartbeat.json``."""
+    dead_man_bars: int = Field(default=3, ge=1)
+    """Alert when no cycle has completed for this many bar lengths (I6)."""
+
+    @property
+    def heartbeat_file(self) -> Path:
+        """Resolved heartbeat file path."""
+        return self.heartbeat_path or self.state_dir / "heartbeat.json"
 
 
 class NotifyConfig(_Strict):
@@ -176,6 +240,13 @@ class NotifyConfig(_Strict):
 
     kind: Literal["auto", "telegram", "console", "null"] = "auto"
     rate_limit_minutes: int = 15
+
+
+class ModelPrice(_Strict):
+    """Owner-editable price of one model, used only for an estimated spend figure."""
+
+    usd_per_million_input: float = Field(ge=0)
+    usd_per_million_output: float = Field(ge=0)
 
 
 class LLMConfig(_Strict):
@@ -186,6 +257,8 @@ class LLMConfig(_Strict):
     model: str | None = None
     monthly_token_budget: int = 200_000
     max_output_tokens: int = 800
+    price_table: dict[str, ModelPrice] = Field(default_factory=dict)
+    """Model id -> price. Empty by default: kestrel ships no prices as facts."""
 
 
 class NewsConfig(_Strict):
@@ -251,6 +324,131 @@ class RunConfig(_Strict):
         """Serialise with every default filled in, for ``kestrel`` to print before a run."""
         data = self.model_dump(mode="json")
         return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
+
+    def canonical_json(self) -> str:
+        """Canonical JSON of the full config: sorted keys, no whitespace, POSIX paths.
+
+        The same YAML gives the same text on Windows and Linux.
+        """
+        return json.dumps(
+            _canonical(self.model_dump(mode="python")),
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=True,
+            allow_nan=False,
+        )
+
+    def fingerprint(self) -> str:
+        """Stable SHA-256 hex digest of :meth:`canonical_json`.
+
+        Any change to any field, defaults included, changes the fingerprint. Validation verdicts
+        and run provenance are keyed by it.
+        """
+        return hashlib.sha256(self.canonical_json().encode("utf-8")).hexdigest()
+
+    def with_strategy(self, name: str) -> RunConfig:
+        """Return a copy that runs strategy ``name`` with its own parameters.
+
+        Args:
+            name: Strategy to select.
+
+        Returns:
+            A deep copy whose ``strategy.name`` is ``name`` and whose ``strategy.params`` is
+            :meth:`StrategyConfig.params_for` of ``name``; ``params_by_name`` is kept.
+        """
+        params = self.strategy.params_for(name)
+        out = self.model_copy(deep=True)
+        out.strategy = StrategyConfig(
+            name=name, params=params, params_by_name=dict(self.strategy.params_by_name)
+        )
+        return out
+
+
+def _canonical(obj: Any) -> Any:
+    """Convert a python-mode model dump to JSON-safe, platform-independent values."""
+    if isinstance(obj, dict):
+        return {str(k): _canonical(v) for k, v in obj.items()}
+    if isinstance(obj, list | tuple):
+        return [_canonical(v) for v in obj]
+    if isinstance(obj, PurePath):
+        return obj.as_posix()
+    if isinstance(obj, datetime | date):
+        return obj.isoformat()
+    if isinstance(obj, Decimal):
+        return str(obj)
+    if isinstance(obj, SecretStr):  # pragma: no cover - configs never hold secrets
+        raise ConfigError("a secret value reached the run config")
+    return obj
+
+
+# --------------------------------------------------------------------------- packaged templates
+
+ENV_TEMPLATE = "env.example"
+"""File name of the environment template inside ``kestrel/_templates``."""
+
+
+def template_dir() -> Path:
+    """Directory of the packaged templates (configs, universes, env example, examples).
+
+    Resolved through :mod:`importlib.resources`, so it works from a wheel as well as a checkout.
+
+    Returns:
+        The ``kestrel/_templates`` directory.
+
+    Raises:
+        ConfigError: If the package was installed without its data files.
+    """
+    path = Path(str(resources.files("kestrel").joinpath("_templates")))
+    if not path.is_dir():
+        raise ConfigError(f"packaged templates not found at {path}; reinstall kestrel")
+    return path
+
+
+def template_files(env_target: str = ".env.example") -> dict[str, Path]:
+    """Map each project-relative destination to its packaged template.
+
+    Run configs land in ``configs/``, universes in ``configs/universes/``, and the environment
+    template at ``env_target``.
+
+    Args:
+        env_target: Destination name for the environment template (``.env`` for ``kestrel init``,
+            ``.env.example`` for the repo copy).
+
+    Returns:
+        ``{"configs/x.yaml": <template path>, ...}`` in sorted order.
+    """
+    base = template_dir()
+    out: dict[str, Path] = {}
+    for src in sorted(base.glob("*.yaml")):
+        out[f"configs/{src.name}"] = src
+    for src in sorted((base / "universes").glob("*.yaml")):
+        out[f"configs/universes/{src.name}"] = src
+    out[env_target] = base / ENV_TEMPLATE
+    return out
+
+
+def install_templates(dest: Path, *, overwrite: bool = False) -> list[Path]:
+    """Copy the packaged configs and environment template into a project folder.
+
+    Used by ``kestrel init``. Idempotent: existing files are kept unless ``overwrite`` is set, and
+    an existing ``.env`` is never overwritten.
+
+    Args:
+        dest: Project directory.
+        overwrite: Replace existing config files with the packaged versions.
+
+    Returns:
+        The files written.
+    """
+    written: list[Path] = []
+    for rel, src in template_files(env_target=".env").items():
+        target = dest / rel
+        if target.exists() and (rel == ".env" or not overwrite):
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, target)
+        written.append(target)
+    return written
 
 
 def annualisation_factor(market: str, timeframe: str) -> float:
@@ -319,11 +517,15 @@ def _format_pydantic(exc: ValueError) -> str:
 class Secrets(BaseSettings):
     """Secrets read once from the environment. Never serialised, never logged.
 
+    ``Secrets()`` reads the process environment only. :meth:`load` also reads an env file
+    (``.env`` by default), which is what the CLI does; tests pass ``env_file=None`` or a temporary
+    file so a developer's ``.env`` is never read implicitly.
+
     ``repr`` and ``str`` of a ``SecretStr`` print ``**********``; ``kestrel doctor`` reports
     presence only.
     """
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(env_file=None, env_file_encoding="utf-8", extra="ignore")
 
     apca_api_key_id: SecretStr | None = Field(default=None, alias="APCA_API_KEY_ID")
     apca_api_secret_key: SecretStr | None = Field(default=None, alias="APCA_API_SECRET_KEY")
@@ -354,6 +556,19 @@ class Secrets(BaseSettings):
         if isinstance(v, str) and v.strip() == "":
             return None
         return v
+
+    @classmethod
+    def load(cls, env_file: Path | str | None = ".env") -> Secrets:
+        """Read secrets from the environment and, when given and present, an env file.
+
+        Args:
+            env_file: Path of a dotenv file, or ``None`` to read the process environment only.
+                Process environment variables win over the file.
+
+        Returns:
+            The loaded secrets.
+        """
+        return cls(_env_file=env_file)
 
     def has(self, name: str) -> bool:
         """Return whether the named secret is present and non-empty, without revealing it."""

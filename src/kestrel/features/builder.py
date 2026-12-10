@@ -1,4 +1,7 @@
-"""Build the feature frame for every symbol once per run, cached by ``(symbol, timeframe, spec hash)``."""
+"""Build the feature frame for every symbol once per run.
+
+Frames are cached by ``(symbol, timeframe, spec hash)``.
+"""
 
 from __future__ import annotations
 
@@ -70,11 +73,17 @@ class FeatureBuilder:
         Returns:
             Per-symbol feature frames.
         """
-        key_hash = spec_hash(requires) + ("+" + ",".join(cross_sectional) if cross_sectional else "")
+        key_hash = spec_hash(requires) + (
+            "+" + ",".join(cross_sectional) if cross_sectional else ""
+        )
         out: dict[str, pd.DataFrame] = {}
         missing: dict[str, pd.DataFrame] = {}
         for sym, frame in frames.items():
-            key = (sym, timeframe, key_hash + f"@{len(frame)}:{frame.index[-1].value if len(frame) else 0}")
+            key = (
+                sym,
+                timeframe,
+                key_hash + f"@{len(frame)}:{frame.index[-1].value if len(frame) else 0}",
+            )
             if key in self._cache:
                 self.hits += 1
                 out[sym] = self._cache[key]
@@ -82,7 +91,10 @@ class FeatureBuilder:
                 self.misses += 1
                 missing[sym] = frame
         if missing:
-            built = {sym: build_features(f, requires, per_year=self.per_year) for sym, f in missing.items()}
+            built = {
+                sym: build_features(f, requires, per_year=self.per_year)
+                for sym, f in missing.items()
+            }
             if cross_sectional:
                 all_frames = {**{s: out[s].copy() for s in out}, **built}
                 add_cross_sectional(all_frames, cross_sectional)
@@ -90,7 +102,11 @@ class FeatureBuilder:
                 out = {s: all_frames[s] for s in out}
             for sym, f in built.items():
                 frame = missing[sym]
-                key = (sym, timeframe, key_hash + f"@{len(frame)}:{frame.index[-1].value if len(frame) else 0}")
+                key = (
+                    sym,
+                    timeframe,
+                    key_hash + f"@{len(frame)}:{frame.index[-1].value if len(frame) else 0}",
+                )
                 self._cache[key] = f
                 out[sym] = f
         return out

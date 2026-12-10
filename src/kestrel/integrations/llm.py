@@ -50,7 +50,9 @@ class AnthropicClient:
 
     provider = "anthropic"
 
-    def __init__(self, api_key: str, model: str | None = None, *, http: httpx.Client | None = None) -> None:
+    def __init__(
+        self, api_key: str, model: str | None = None, *, http: httpx.Client | None = None
+    ) -> None:
         """Create a client; ``http`` can be injected for tests."""
         self._key = api_key
         self.model = model or ANTHROPIC_DEFAULT_MODEL
@@ -60,14 +62,31 @@ class AnthropicClient:
         """Call ``/v1/messages``."""
         r = self._http.post(
             "https://api.anthropic.com/v1/messages",
-            headers={"x-api-key": self._key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
-            json={"model": self.model, "max_tokens": max_tokens, "system": system, "messages": [{"role": "user", "content": prompt}]},
+            headers={
+                "x-api-key": self._key,
+                "anthropic-version": "2023-06-01",
+                "content-type": "application/json",
+            },
+            json={
+                "model": self.model,
+                "max_tokens": max_tokens,
+                "system": system,
+                "messages": [{"role": "user", "content": prompt}],
+            },
         )
         r.raise_for_status()
         data = r.json()
-        text = "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text")
+        text = "".join(
+            b.get("text", "") for b in data.get("content", []) if b.get("type") == "text"
+        )
         usage = data.get("usage", {})
-        return LLMResponse(text, int(usage.get("input_tokens", 0)), int(usage.get("output_tokens", 0)), self.provider, self.model)
+        return LLMResponse(
+            text,
+            int(usage.get("input_tokens", 0)),
+            int(usage.get("output_tokens", 0)),
+            self.provider,
+            self.model,
+        )
 
 
 class OpenAIClient:
@@ -75,7 +94,9 @@ class OpenAIClient:
 
     provider = "openai"
 
-    def __init__(self, api_key: str, model: str | None = None, *, http: httpx.Client | None = None) -> None:
+    def __init__(
+        self, api_key: str, model: str | None = None, *, http: httpx.Client | None = None
+    ) -> None:
         """Create a client; ``http`` can be injected for tests."""
         self._key = api_key
         self.model = model or OPENAI_DEFAULT_MODEL
@@ -86,19 +107,40 @@ class OpenAIClient:
         r = self._http.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {self._key}", "content-type": "application/json"},
-            json={"model": self.model, "max_tokens": max_tokens, "messages": [{"role": "system", "content": system}, {"role": "user", "content": prompt}]},
+            json={
+                "model": self.model,
+                "max_tokens": max_tokens,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+            },
         )
         r.raise_for_status()
         data = r.json()
         text = data["choices"][0]["message"]["content"]
         usage = data.get("usage", {})
-        return LLMResponse(text, int(usage.get("prompt_tokens", 0)), int(usage.get("completion_tokens", 0)), self.provider, self.model)
+        return LLMResponse(
+            text,
+            int(usage.get("prompt_tokens", 0)),
+            int(usage.get("completion_tokens", 0)),
+            self.provider,
+            self.model,
+        )
 
 
 class UsageStore(Protocol):
     """What the budget needs from the state store."""
 
-    def add_llm_usage(self, ts: datetime, provider: str, model: str, input_tokens: int, output_tokens: int, purpose: str) -> None:
+    def add_llm_usage(
+        self,
+        ts: datetime,
+        provider: str,
+        model: str,
+        input_tokens: int,
+        output_tokens: int,
+        purpose: str,
+    ) -> None:
         """Record a call."""
         ...
 
@@ -111,8 +153,16 @@ def build_client(cfg: LLMConfig, secrets: Secrets) -> LLMClient | None:
     """Return a client when enabled and a key exists; otherwise ``None`` (feature absent)."""
     if not cfg.enabled:
         return None
-    anthropic = secrets.anthropic_api_key.get_secret_value() if secrets.has("anthropic_api_key") and secrets.anthropic_api_key else None
-    openai = secrets.openai_api_key.get_secret_value() if secrets.has("openai_api_key") and secrets.openai_api_key else None
+    anthropic = (
+        secrets.anthropic_api_key.get_secret_value()
+        if secrets.has("anthropic_api_key") and secrets.anthropic_api_key
+        else None
+    )
+    openai = (
+        secrets.openai_api_key.get_secret_value()
+        if secrets.has("openai_api_key") and secrets.openai_api_key
+        else None
+    )
     if cfg.provider in ("auto", "anthropic") and anthropic:
         return AnthropicClient(anthropic, cfg.model)
     if cfg.provider in ("auto", "openai") and openai:
@@ -124,12 +174,16 @@ class Narrator:
     """Budgeted, logged, degrade-gracefully wrapper around a client."""
 
     SYSTEM = (
-        "You write short, plain-language narratives around numbers computed by a paper-trading research bot. "
-        "State what moved, which positions drove PnL, and which warnings fired. Never recommend trades, never give "
+        "You write short, plain-language narratives around numbers computed by a paper-trading "
+        "research bot. "
+        "State what moved, which positions drove PnL, and which warnings fired. "
+        "Never recommend trades, never give "
         "financial advice, never invent numbers. Australian English. Under 150 words."
     )
 
-    def __init__(self, client: LLMClient | None, cfg: LLMConfig, store: UsageStore | None, *, now: Any = None) -> None:
+    def __init__(
+        self, client: LLMClient | None, cfg: LLMConfig, store: UsageStore | None, *, now: Any = None
+    ) -> None:
         """Create a narrator; ``client`` may be ``None`` (every call returns ``None``)."""
         self.client = client
         self.cfg = cfg
@@ -147,10 +201,17 @@ class Narrator:
         if self.store is None:
             return 0
         now = self._now()
-        return int(self.store.llm_tokens_since(now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)))
+        return int(
+            self.store.llm_tokens_since(
+                now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+            )
+        )
 
     def narrate(self, purpose: str, payload: dict[str, Any]) -> str | None:
-        """Produce prose for ``payload`` (aggregates only). ``None`` when absent, over budget, or failed."""
+        """Produce prose for ``payload`` (aggregates only).
+
+        Returns ``None`` when the provider is absent, over budget, or failed.
+        """
         if self.client is None:
             return None
         used = self.tokens_this_month()
@@ -166,6 +227,18 @@ class Narrator:
             log.warning("llm_provider_failed", error=str(exc))
             return None
         if self.store is not None:
-            self.store.add_llm_usage(self._now(), resp.provider, resp.model, resp.input_tokens, resp.output_tokens, purpose)
-        log.info("llm_call", purpose=purpose, input_tokens=resp.input_tokens, output_tokens=resp.output_tokens)
+            self.store.add_llm_usage(
+                self._now(),
+                resp.provider,
+                resp.model,
+                resp.input_tokens,
+                resp.output_tokens,
+                purpose,
+            )
+        log.info(
+            "llm_call",
+            purpose=purpose,
+            input_tokens=resp.input_tokens,
+            output_tokens=resp.output_tokens,
+        )
         return resp.text.strip()

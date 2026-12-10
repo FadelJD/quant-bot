@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any, Literal
 
@@ -12,7 +12,14 @@ from kestrel.clock import ensure_utc
 from kestrel.data.calendar import CryptoCalendar
 from kestrel.data.fetchers import CcxtSource
 from kestrel.errors import AdapterError, ConfigError
-from kestrel.execution.protocol import Balance, Order, OrderRequest, Position, Quote
+from kestrel.execution.protocol import (
+    Balance,
+    Order,
+    OrderRequest,
+    OrderStatus,
+    Position,
+    Quote,
+)
 from kestrel.execution.safety import assert_paper_endpoint, assert_sandbox_exchange
 from kestrel.types import MarketMeta
 
@@ -22,7 +29,15 @@ class CcxtAdapter:
 
     market: Literal["crypto", "equities"] = "crypto"
 
-    def __init__(self, exchange_id: str, api_key: str, secret: str, *, exchange: Any | None = None, quote_currency: str = "USDT") -> None:
+    def __init__(
+        self,
+        exchange_id: str,
+        api_key: str,
+        secret: str,
+        *,
+        exchange: Any | None = None,
+        quote_currency: str = "USDT",
+    ) -> None:
         """Create the adapter and verify the sandbox before any network call.
 
         Args:
@@ -42,10 +57,16 @@ class CcxtAdapter:
         if exchange is None:
             import ccxt
 
-            exchange = getattr(ccxt, exchange_id)({"apiKey": api_key, "secret": secret, "enableRateLimit": True})
+            exchange = getattr(ccxt, exchange_id)(
+                {"apiKey": api_key, "secret": secret, "enableRateLimit": True}
+            )
         exchange.set_sandbox_mode(True)
         urls = exchange.urls.get("api", {})
-        url = urls if isinstance(urls, str) else str(urls.get("public") or urls.get("private") or next(iter(urls.values()), ""))
+        url = (
+            urls
+            if isinstance(urls, str)
+            else str(urls.get("public") or urls.get("private") or next(iter(urls.values()), ""))
+        )
         assert_paper_endpoint(url, provider="ccxt")
         self.exchange = exchange
         self.calendar = CryptoCalendar()
@@ -56,7 +77,7 @@ class CcxtAdapter:
         if self._markets is None:
             try:
                 self._markets = self.exchange.load_markets()
-            except Exception as exc:  # noqa: BLE001
+            except Exception as exc:  # CCXT raises a wide family; translate at the edge
                 raise self._translate(exc) from exc
         return self._markets
 
@@ -83,16 +104,20 @@ class CcxtAdapter:
         """Best bid/ask from the ticker."""
         try:
             t = self.exchange.fetch_ticker(symbol)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
-        ts = datetime.fromtimestamp(t["timestamp"] / 1000, tz=ensure_utc(datetime.now().astimezone()).tzinfo) if t.get("timestamp") else datetime.now().astimezone()
+        ts = (
+            datetime.fromtimestamp(t["timestamp"] / 1000, tz=UTC)
+            if t.get("timestamp")
+            else datetime.now(tz=UTC)
+        )
         return Quote(symbol, Decimal(str(t["bid"])), Decimal(str(t["ask"])), ensure_utc(ts))
 
     def get_positions(self) -> list[Position]:
         """Spot balances other than the quote currency, valued at the last price."""
         try:
             bal = self.exchange.fetch_balance()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         out = []
         for cur, amount in bal.get("total", {}).items():
@@ -110,7 +135,7 @@ class CcxtAdapter:
         """Quote-currency cash plus marked positions."""
         try:
             bal = self.exchange.fetch_balance()
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         cash = Decimal(str(bal.get("free", {}).get(self.quote_currency, 0) or 0))
         mv = sum((p.market_value for p in self.get_positions()), Decimal(0))
@@ -124,11 +149,16 @@ class CcxtAdapter:
             if existing is not None:
                 return existing
             raw = self.exchange.create_order(
-                req.symbol, req.order_type, req.side, float(req.qty), float(req.limit_price) if req.limit_price else None, params
+                req.symbol,
+                req.order_type,
+                req.side,
+                float(req.qty),
+                float(req.limit_price) if req.limit_price else None,
+                params,
             )
         except AdapterError:
             raise
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
         return self._to_order(raw)
 
@@ -142,17 +172,33 @@ class CcxtAdapter:
         return None
 
     def _to_order(self, raw: dict[str, Any]) -> Order:
-        status_map = {"open": "open", "closed": "filled", "canceled": "cancelled", "cancelled": "cancelled", "rejected": "rejected", "expired": "expired"}
-        status = status_map.get(str(raw.get("status")), "open")
+        status_map: dict[str, OrderStatus] = {
+            "open": "open",
+            "closed": "filled",
+            "canceled": "cancelled",
+            "cancelled": "cancelled",
+            "rejected": "rejected",
+            "expired": "expired",
+        }
+        status: OrderStatus = status_map.get(str(raw.get("status")), "open")
         filled = Decimal(str(raw.get("filled") or 0))
         amount = Decimal(str(raw.get("amount") or 0))
         if status == "open" and 0 < filled < amount:
             status = "partially_filled"
-        ts = datetime.fromtimestamp((raw.get("timestamp") or 0) / 1000, tz=ensure_utc(datetime.now().astimezone()).tzinfo)
+        ts = datetime.fromtimestamp((raw.get("timestamp") or 0) / 1000, tz=UTC)
         fee = Decimal(str((raw.get("fee") or {}).get("cost") or 0))
         return Order(
-            str(raw["id"]), str(raw.get("clientOrderId") or ""), str(raw["symbol"]), raw["side"], amount, filled,
-            Decimal(str(raw["average"])) if raw.get("average") else None, status, ensure_utc(ts), ensure_utc(ts), fee,  # type: ignore[arg-type]
+            str(raw["id"]),
+            str(raw.get("clientOrderId") or ""),
+            str(raw["symbol"]),
+            raw["side"],
+            amount,
+            filled,
+            Decimal(str(raw["average"])) if raw.get("average") else None,
+            status,
+            ensure_utc(ts),
+            ensure_utc(ts),
+            fee,
         )
 
     def cancel_order(self, order_id: str) -> None:
@@ -162,21 +208,21 @@ class CcxtAdapter:
                 if str(raw["id"]) == order_id:
                     self.exchange.cancel_order(order_id, raw["symbol"])
                     return
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
 
     def get_order(self, order_id: str) -> Order:
         """Fetch one order."""
         try:
             return self._to_order(self.exchange.fetch_order(order_id))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
 
     def get_open_orders(self) -> list[Order]:
         """All open orders."""
         try:
             return [self._to_order(r) for r in self.exchange.fetch_open_orders()]
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise self._translate(exc) from exc
 
     def market_meta(self, symbol: str) -> MarketMeta:

@@ -81,7 +81,13 @@ class TelegramNotifier:
         return True
 
 
-def build_notifier(cfg: NotifyConfig, secrets: Secrets, *, transport: TelegramTransport | None = None, clock: Any | None = None) -> Notifier:
+def build_notifier(
+    cfg: NotifyConfig,
+    secrets: Secrets,
+    *,
+    transport: TelegramTransport | None = None,
+    clock: Any | None = None,
+) -> Notifier:
     """Choose the notifier: Telegram when configured, else console or null, rate-limited."""
     from datetime import timedelta
 
@@ -103,7 +109,11 @@ def build_notifier(cfg: NotifyConfig, secrets: Secrets, *, transport: TelegramTr
             inner = TelegramNotifier(transport, str(secrets.kestrel_telegram_chat_id))
     else:
         inner = NullNotifier()
-    return RateLimitedNotifier(inner, window=timedelta(minutes=cfg.rate_limit_minutes), **({"clock": clock} if clock else {}))
+    return RateLimitedNotifier(
+        inner,
+        window=timedelta(minutes=cfg.rate_limit_minutes),
+        **({"clock": clock} if clock else {}),
+    )
 
 
 # ----------------------------------------------------------------------------- bot commands
@@ -157,7 +167,9 @@ class CommandHandlers:
         self.tz = ZoneInfo(display_tz)
         self._warned: set[str] = set()
 
-    def handle(self, command: str, args: list[str], sender_chat_id: str) -> str | tuple[str, Path] | None:
+    def handle(
+        self, command: str, args: list[str], sender_chat_id: str
+    ) -> str | tuple[str, Path] | None:
         """Dispatch a command. Unknown senders are ignored (logged once)."""
         if str(sender_chat_id) != self.allowed:
             if sender_chat_id not in self._warned:
@@ -220,7 +232,9 @@ class CommandHandlers:
             return "no open positions"
         lines = ["```", f"{'symbol':<12}{'qty':>12}{'value':>14}"]
         for r in rows[: MAX_LINES - 4]:
-            lines.append(f"{r['symbol']:<12}{float(r['qty']):>12.4f}{float(r['market_value']):>14.2f}")
+            lines.append(
+                f"{r['symbol']:<12}{float(r['qty']):>12.4f}{float(r['market_value']):>14.2f}"
+            )
         lines.append("```")
         return "\n".join(lines)
 
@@ -278,6 +292,7 @@ class PtbTransport:
         from telegram import Bot
 
         self._bot = Bot(token)
+        self._pending: set[Any] = set()
 
     def _run(self, coro: Any) -> None:
         import asyncio
@@ -287,7 +302,10 @@ class PtbTransport:
         except RuntimeError:
             asyncio.run(coro)
             return
-        loop.create_task(coro)
+        # Keep a reference so the task is not garbage-collected before it finishes.
+        task = loop.create_task(coro)
+        self._pending.add(task)
+        task.add_done_callback(self._pending.discard)
 
     def send_message(self, chat_id: str, text: str) -> None:
         """Send text."""
@@ -317,6 +335,16 @@ def run_bot(token: str, handlers: CommandHandlers) -> None:  # pragma: no cover 
             await update.message.reply_text(reply)
 
     app = ApplicationBuilder().token(token).build()
-    for name in ("status", "equity", "positions", "trades", "signals", "halt", "resume", "report", "help"):
+    for name in (
+        "status",
+        "equity",
+        "positions",
+        "trades",
+        "signals",
+        "halt",
+        "resume",
+        "report",
+        "help",
+    ):
         app.add_handler(CommandHandler(name, _dispatch))
     app.run_polling(drop_pending_updates=True)

@@ -10,7 +10,10 @@ import pandas as pd
 from kestrel.execution.protocol import Balance, Order, OrderRequest, Position, Quote
 from kestrel.types import MarketMeta
 
-_MSG = "BitkubAdapter is a v2 item: public read-only API at https://api.bitkub.com/api/market (no sandbox)."
+_MSG = (
+    "BitkubAdapter is a v2 item: public read-only API at https://api.bitkub.com/api/market "
+    "(no sandbox)."
+)
 
 
 class BitkubAdapter:
@@ -31,7 +34,9 @@ class BitkubAdapter:
         """Not implemented."""
         raise NotImplementedError(_MSG)
 
-    def get_bars(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:  # pragma: no cover
+    def get_bars(
+        self, symbol: str, timeframe: str, start: datetime, end: datetime
+    ) -> pd.DataFrame:  # pragma: no cover
         """Not implemented."""
         raise NotImplementedError(_MSG)
 

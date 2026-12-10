@@ -13,7 +13,14 @@ from kestrel.logsetup import get_logger
 log = get_logger(__name__)
 
 AlertType = Literal[
-    "halt", "reconcile_drift", "adapter_error_streak", "stale_data", "daily_report", "weekly_report", "budget_80pct", "info"
+    "halt",
+    "reconcile_drift",
+    "adapter_error_streak",
+    "stale_data",
+    "daily_report",
+    "weekly_report",
+    "budget_80pct",
+    "info",
 ]
 Severity = Literal["info", "warning", "critical"]
 
@@ -91,7 +98,13 @@ class ConsoleNotifier:
 class RateLimitedNotifier:
     """No more than one alert of the same type per window, except ``halt``."""
 
-    def __init__(self, inner: Notifier, *, window: timedelta = timedelta(minutes=15), clock: Clock | None = None) -> None:
+    def __init__(
+        self,
+        inner: Notifier,
+        *,
+        window: timedelta = timedelta(minutes=15),
+        clock: Clock | None = None,
+    ) -> None:
         """Wrap ``inner``."""
         self.inner = inner
         self.name = f"ratelimited({inner.name})"

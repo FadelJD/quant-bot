@@ -33,7 +33,7 @@ REGIME_FEATURES = ("vol_regime_20_250", "trend_regime_200")
 
 
 class LiveRunner:
-    """Drive a strategy against an adapter, bar by bar, through the risk layer and the state store."""
+    """Drive a strategy against an adapter, bar by bar, through risk and the state store."""
 
     def __init__(
         self,
@@ -81,7 +81,9 @@ class LiveRunner:
     def start(self) -> None:
         """Register the run, load metadata, recover state, and handle orphaned orders."""
         now = self.clock.now()
-        self.store.start_run(self.run_id, self.strategy.name, self.cfg.market, self.cfg.model_dump(mode="json"), now)
+        self.store.start_run(
+            self.run_id, self.strategy.name, self.cfg.market, self.cfg.model_dump(mode="json"), now
+        )
         for s in self.symbols:
             try:
                 self.meta[s] = self.adapter.market_meta(s)
@@ -98,7 +100,13 @@ class LiveRunner:
             if missed > 0:
                 self.missed_bars = missed
                 log.warning("missed_bars", n=missed, last_bar=last_bar.isoformat())
-                self.store.add_event(self.run_id, None, now, "missed_bars", {"n": missed, "last_bar": last_bar.isoformat()})
+                self.store.add_event(
+                    self.run_id,
+                    None,
+                    now,
+                    "missed_bars",
+                    {"n": missed, "last_bar": last_bar.isoformat()},
+                )
             self.local_positions = {p["symbol"]: float(p["qty"]) for p in self.store.positions()}
             eq = self.store.equity_summary()
             self.local_cash = float(eq["cash"]) if eq else None
@@ -133,17 +141,27 @@ class LiveRunner:
                     except AdapterError:
                         status = "unknown"
                 self.store.update_order(cid, status, row.get("order_id"), now)
-                self.store.add_event(self.run_id, None, now, "orphan_order_resolved", {"client_order_id": cid, "status": status})
+                self.store.add_event(
+                    self.run_id,
+                    None,
+                    now,
+                    "orphan_order_resolved",
+                    {"client_order_id": cid, "status": status},
+                )
             else:
                 self.adapter.cancel_order(broker.order_id)
                 self.store.update_order(cid, "cancelled", broker.order_id, now)
-                self.store.add_event(self.run_id, None, now, "orphan_order_cancelled", {"client_order_id": cid})
+                self.store.add_event(
+                    self.run_id, None, now, "orphan_order_cancelled", {"client_order_id": cid}
+                )
 
     # ------------------------------------------------------------------ scheduling
 
     def next_cycle_time(self, after: datetime) -> datetime:
         """Next bar close plus the configured offset."""
-        return self.calendar.next_bar_close(after, self.cfg.timeframe) + timedelta(seconds=self.cfg.live.cycle_offset_s)
+        return self.calendar.next_bar_close(after, self.cfg.timeframe) + timedelta(
+            seconds=self.cfg.live.cycle_offset_s
+        )
 
     def run_until(self, end: datetime, *, max_cycles: int | None = None) -> int:
         """Run cycles until the clock passes ``end``. Returns the number of cycles run."""
@@ -196,7 +214,14 @@ class LiveRunner:
             self._persist(bar_ts, now, summary, [], [], events, {}, None)
         except Exception as exc:
             log.exception("cycle_crashed")
-            self.notifier.send(Alert("halt", "kestrel cycle crashed", f"{type(exc).__name__}: {exc}", severity="critical"))
+            self.notifier.send(
+                Alert(
+                    "halt",
+                    "kestrel cycle crashed",
+                    f"{type(exc).__name__}: {exc}",
+                    severity="critical",
+                )
+            )
             raise
         self.cycles_run += 1
         self._maybe_daily_report(now)
@@ -212,17 +237,42 @@ class LiveRunner:
         closed = (epoch // self.bar_seconds) * self.bar_seconds - self.bar_seconds
         return datetime.fromtimestamp(closed, tz=ensure_utc(now).tzinfo)
 
-    def _cycle(self, now: datetime, bar_ts: datetime, events: list[dict[str, Any]]) -> dict[str, Any]:
+    def _cycle(
+        self, now: datetime, bar_ts: datetime, events: list[dict[str, Any]]
+    ) -> dict[str, Any]:
         summary: dict[str, Any] = {"bar_ts": bar_ts.isoformat(), "status": "ok"}
 
         # 1. Reconcile.
         prices = self._last_prices()
-        rec = Reconciler.reconcile(self.adapter.get_positions(), self.adapter.get_balance(), self.local_positions, self.local_cash, prices)
+        rec = Reconciler.reconcile(
+            self.adapter.get_positions(),
+            self.adapter.get_balance(),
+            self.local_positions,
+            self.local_cash,
+            prices,
+        )
         if rec.diffs:
-            events.append({"ts": now.isoformat(), "type": "reconcile_drift", "diffs": rec.diffs, "drift_fraction": rec.drift_fraction})
+            events.append(
+                {
+                    "ts": now.isoformat(),
+                    "type": "reconcile_drift",
+                    "diffs": rec.diffs,
+                    "drift_fraction": rec.drift_fraction,
+                }
+            )
             log.warning("reconcile_drift", diffs=rec.diffs)
             if rec.drift_fraction > self.cfg.live.drift_notify_fraction:
-                self.notifier.send(Alert("reconcile_drift", "reconcile drift", f"{rec.drift_fraction:.2%} of equity\n" + "\n".join(f"{d['symbol']}: broker {d['broker_qty']} local {d['local_qty']}" for d in rec.diffs)))
+                self.notifier.send(
+                    Alert(
+                        "reconcile_drift",
+                        "reconcile drift",
+                        f"{rec.drift_fraction:.2%} of equity\n"
+                        + "\n".join(
+                            f"{d['symbol']}: broker {d['broker_qty']} local {d['local_qty']}"
+                            for d in rec.diffs
+                        ),
+                    )
+                )
         self.local_positions = dict(rec.positions)
         self.local_cash = rec.cash
         equity = rec.equity
@@ -232,23 +282,42 @@ class LiveRunner:
         halt = self.store.get_halt()
         if halt["halted"]:
             summary["status"] = "halted"
-            self._persist(bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None)
+            self._persist(
+                bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None
+            )
             return summary
 
         # 3. Bars.
         start = bar_ts - timedelta(seconds=self.bar_seconds * self.history_bars)
-        frames = {s: self.adapter.get_bars(s, self.cfg.timeframe, start, bar_ts) for s in self.symbols}
+        frames = {
+            s: self.adapter.get_bars(s, self.cfg.timeframe, start, bar_ts) for s in self.symbols
+        }
         frames = {s: f for s, f in frames.items() if not f.empty}
         if not frames:
             raise DataError("no bars returned for any symbol")
         newest = max(f.index[-1].to_pydatetime() for f in frames.values())
         if self.risk.is_stale(newest, now, self.bar_seconds):
             self._stale_streak += 1
-            events.append({"ts": now.isoformat(), "type": "stale_data", "newest": newest.isoformat(), "streak": self._stale_streak})
+            events.append(
+                {
+                    "ts": now.isoformat(),
+                    "type": "stale_data",
+                    "newest": newest.isoformat(),
+                    "streak": self._stale_streak,
+                }
+            )
             summary["status"] = "stale_skipped"
             if self._stale_streak >= self.cfg.risk.stale_notify_after:
-                self.notifier.send(Alert("stale_data", "stale data", f"newest bar {newest.isoformat()}, {self._stale_streak} cycles skipped"))
-            self._persist(bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None)
+                self.notifier.send(
+                    Alert(
+                        "stale_data",
+                        "stale data",
+                        f"newest bar {newest.isoformat()}, {self._stale_streak} cycles skipped",
+                    )
+                )
+            self._persist(
+                bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None
+            )
             return summary
         self._stale_streak = 0
         closes = {s: float(f["close"].iloc[-1]) for s, f in frames.items()}
@@ -260,18 +329,49 @@ class LiveRunner:
         if breach:
             self.kill.halt(breach, bar_ts)
             summary["status"] = "halted"
-            self._persist(bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None)
+            self._persist(
+                bar_ts, now, summary, Reconciler.positions_from(rec, prices), [], events, {}, None
+            )
             return summary
 
         # 4. Features, strategy, risk.
-        feats = self.features.build(frames, [*self.strategy.requires, *REGIME_FEATURES], timeframe=self.cfg.timeframe, cross_sectional=list(self.strategy.cross_sectional) or None)
-        views = {s: PositionView(s, q, rec.avg_costs.get(s, 0.0), q * closes.get(s, 0.0)) for s, q in rec.positions.items() if q > 0}
-        regimes = {s: {n: float(f.iloc[-1].get(n, float("nan"))) for n in REGIME_FEATURES} for s, f in feats.items()}
-        ctx = BarContext(ts=feats[next(iter(feats))].index[-1].to_pydatetime(), features=feats, positions=views, cash=rec.cash, equity=equity, regimes=regimes, bar_index=self.cycles_run)
+        feats = self.features.build(
+            frames,
+            [*self.strategy.requires, *REGIME_FEATURES],
+            timeframe=self.cfg.timeframe,
+            cross_sectional=list(self.strategy.cross_sectional) or None,
+        )
+        views = {
+            s: PositionView(s, q, rec.avg_costs.get(s, 0.0), q * closes.get(s, 0.0))
+            for s, q in rec.positions.items()
+            if q > 0
+        }
+        regimes = {
+            s: {n: float(f.iloc[-1].get(n, float("nan"))) for n in REGIME_FEATURES}
+            for s, f in feats.items()
+        }
+        ctx = BarContext(
+            ts=feats[next(iter(feats))].index[-1].to_pydatetime(),
+            features=feats,
+            positions=views,
+            cash=rec.cash,
+            equity=equity,
+            regimes=regimes,
+            bar_index=self.cycles_run,
+        )
         targets = validate_targets(self.strategy.on_bar(ctx), self.symbols)
         vols = {s: float(f.iloc[-1].get("vol_20", float("nan"))) for s, f in feats.items()}
-        orders, report = self.risk.targets_to_orders(targets, equity=equity, positions=rec.positions, prices=closes, meta=self.meta, vols=vols)
-        summary.update({"n_targets": len(targets), "n_orders": len(orders), "limits": report.__dict__})
+        orders, report = self.risk.targets_to_orders(
+            targets,
+            equity=equity,
+            positions=rec.positions,
+            prices=closes,
+            meta=self.meta,
+            vols=vols,
+        )
+        summary.update(
+            {"n_targets": len(targets), "n_orders": len(orders), "limits": report.__dict__}
+        )
 
         # 5. Submit and poll.
         order_rows, fill_rows = self._execute(orders, bar_ts, now, events)
@@ -282,15 +382,28 @@ class LiveRunner:
         post_balance = self.adapter.get_balance()
         self.local_positions = {p.symbol: float(p.qty) for p in post_positions if p.qty > 0}
         self.local_cash = float(post_balance.cash)
-        snapshot = [{"symbol": p.symbol, "qty": float(p.qty), "avg_cost": float(p.avg_cost), "market_value": float(p.market_value)} for p in post_positions if p.qty > 0]
+        snapshot = [
+            {
+                "symbol": p.symbol,
+                "qty": float(p.qty),
+                "avg_cost": float(p.avg_cost),
+                "market_value": float(p.market_value),
+            }
+            for p in post_positions
+            if p.qty > 0
+        ]
         summary.update({"equity": float(post_balance.equity), "cash": float(post_balance.cash)})
         self._persist(bar_ts, now, summary, snapshot, order_rows, events, targets, fill_rows)
 
         # 7. Summary.
         log.info("cycle", **{k: v for k, v in summary.items() if k != "limits"})
         if fill_rows:
-            body = "\n".join(f"{f['side']} {f['qty']:.4f} {f['symbol']} @ {f['price']:.2f}" for f in fill_rows)
-            self.notifier.send(Alert("info", f"cycle {bar_ts:%Y-%m-%d %H:%M}: {len(fill_rows)} fill(s)", body))
+            body = "\n".join(
+                f"{f['side']} {f['qty']:.4f} {f['symbol']} @ {f['price']:.2f}" for f in fill_rows
+            )
+            self.notifier.send(
+                Alert("info", f"cycle {bar_ts:%Y-%m-%d %H:%M}: {len(fill_rows)} fill(s)", body)
+            )
         return summary
 
     def _last_prices(self) -> dict[str, float]:
@@ -303,7 +416,9 @@ class LiveRunner:
                 continue
         return out
 
-    def _execute(self, orders: list[Any], bar_ts: datetime, now: datetime, events: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    def _execute(
+        self, orders: list[Any], bar_ts: datetime, now: datetime, events: list[dict[str, Any]]
+    ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
         order_rows: list[dict[str, Any]] = []
         fill_rows: list[dict[str, Any]] = []
         for n, intent in enumerate(orders):
@@ -313,17 +428,67 @@ class LiveRunner:
             try:
                 order = self.adapter.place_order(req)
             except AdapterError as exc:
-                events.append({"ts": now.isoformat(), "type": "order_failed", "client_order_id": cid, "error": str(exc)})
-                order_rows.append({"client_order_id": cid, "order_id": None, "symbol": intent.symbol, "side": intent.side, "qty": intent.qty, "status": "rejected", "submitted_at": now.isoformat(), "updated_at": now.isoformat()})
+                events.append(
+                    {
+                        "ts": now.isoformat(),
+                        "type": "order_failed",
+                        "client_order_id": cid,
+                        "error": str(exc),
+                    }
+                )
+                order_rows.append(
+                    {
+                        "client_order_id": cid,
+                        "order_id": None,
+                        "symbol": intent.symbol,
+                        "side": intent.side,
+                        "qty": intent.qty,
+                        "status": "rejected",
+                        "submitted_at": now.isoformat(),
+                        "updated_at": now.isoformat(),
+                    }
+                )
                 continue
             order = self._poll(order, now)
-            order_rows.append({"client_order_id": cid, "order_id": order.order_id, "symbol": order.symbol, "side": order.side, "qty": float(order.qty), "status": order.status, "submitted_at": order.submitted_at.isoformat(), "updated_at": order.updated_at.isoformat()})
+            order_rows.append(
+                {
+                    "client_order_id": cid,
+                    "order_id": order.order_id,
+                    "symbol": order.symbol,
+                    "side": order.side,
+                    "qty": float(order.qty),
+                    "status": order.status,
+                    "submitted_at": order.submitted_at.isoformat(),
+                    "updated_at": order.updated_at.isoformat(),
+                }
+            )
             if order.filled_qty > 0 and order.avg_fill_price is not None:
-                fill = {"client_order_id": cid, "symbol": order.symbol, "side": order.side, "qty": float(order.filled_qty), "price": float(order.avg_fill_price), "fee": float(order.fee), "ts": order.updated_at.isoformat(), "reason": intent.reason}
+                fill = {
+                    "client_order_id": cid,
+                    "symbol": order.symbol,
+                    "side": order.side,
+                    "qty": float(order.filled_qty),
+                    "price": float(order.avg_fill_price),
+                    "fee": float(order.fee),
+                    "ts": order.updated_at.isoformat(),
+                    "reason": intent.reason,
+                }
                 fill_rows.append(fill)
-                self.strategy.on_fill(Fill(order.updated_at, order.symbol, order.side, float(order.filled_qty), float(order.avg_fill_price), float(order.fee), intent.reason))
+                self.strategy.on_fill(
+                    Fill(
+                        order.updated_at,
+                        order.symbol,
+                        order.side,
+                        float(order.filled_qty),
+                        float(order.avg_fill_price),
+                        float(order.fee),
+                        intent.reason,
+                    )
+                )
             if order.status == "rejected":
-                events.append({"ts": now.isoformat(), "type": "order_rejected", "client_order_id": cid})
+                events.append(
+                    {"ts": now.isoformat(), "type": "order_rejected", "client_order_id": cid}
+                )
         return order_rows, fill_rows
 
     def _poll(self, order: Order, started: datetime) -> Order:
@@ -339,11 +504,23 @@ class LiveRunner:
                     log.error("cancel_failed", order_id=current.order_id, error=str(exc))
                 log.warning("order_timeout_cancelled", client_order_id=current.client_order_id)
                 break
-            self.clock.sleep_until(self.clock.now() + timedelta(seconds=self.cfg.live.poll_interval_s))
+            self.clock.sleep_until(
+                self.clock.now() + timedelta(seconds=self.cfg.live.poll_interval_s)
+            )
             current = self.adapter.get_order(current.order_id)
         return current
 
-    def _persist(self, bar_ts: datetime, now: datetime, summary: dict[str, Any], positions: list[dict[str, Any]], orders: list[dict[str, Any]], events: list[dict[str, Any]], signals: dict[str, float], fills: list[dict[str, Any]] | None) -> None:
+    def _persist(
+        self,
+        bar_ts: datetime,
+        now: datetime,
+        summary: dict[str, Any],
+        positions: list[dict[str, Any]],
+        orders: list[dict[str, Any]],
+        events: list[dict[str, Any]],
+        signals: dict[str, float],
+        fills: list[dict[str, Any]] | None,
+    ) -> None:
         self.store.persist_cycle(
             run_id=self.run_id,
             bar_ts=bar_ts,
@@ -369,24 +546,42 @@ class LiveRunner:
         due = local.replace(hour=hh, minute=mm, second=0, microsecond=0)
         if local < due:
             return
-        if self.last_daily_report is not None and self.last_daily_report.astimezone(tz).date() == local.date():
+        if (
+            self.last_daily_report is not None
+            and self.last_daily_report.astimezone(tz).date() == local.date()
+        ):
             return
         self.last_daily_report = now
-        self.notifier.send(Alert("daily_report", f"kestrel daily report {local:%Y-%m-%d}", self.daily_report_text(now)))
+        self.notifier.send(
+            Alert(
+                "daily_report",
+                f"kestrel daily report {local:%Y-%m-%d}",
+                self.daily_report_text(now),
+            )
+        )
 
     def daily_report_text(self, now: datetime) -> str:
         """Equity, day and week PnL, drawdown, positions, trades in the last 24 h, warnings."""
         eq = self.store.equity_summary()
         pos = self.store.positions()
         trades = self.store.trades_since(now - timedelta(hours=24))
-        warnings = self.store.recent_events(5, ("reconcile_drift", "stale_data", "adapter_error", "order_rejected"))
+        warnings = self.store.recent_events(
+            5, ("reconcile_drift", "stale_data", "adapter_error", "order_rejected")
+        )
         lines = [
-            f"equity {eq.get('equity', 0):,.2f}  day {eq.get('day_pnl', 0):+,.2f}  week {eq.get('week_pnl', 0):+,.2f}",
+            f"equity {eq.get('equity', 0):,.2f}  day {eq.get('day_pnl', 0):+,.2f}  "
+            f"week {eq.get('week_pnl', 0):+,.2f}",
             f"drawdown from peak {eq.get('drawdown', 0):.2%}",
             f"positions: {len(pos)}",
-            *[f"  {p['symbol']} {float(p['qty']):.4f} ({float(p['market_value']):,.2f})" for p in pos[:10]],
+            *[
+                f"  {p['symbol']} {float(p['qty']):.4f} ({float(p['market_value']):,.2f})"
+                for p in pos[:10]
+            ],
             f"trades last 24h: {len(trades)}",
-            *[f"  {t['side']} {float(t['qty']):.4f} {t['symbol']} @ {float(t['price']):.2f}" for t in trades[:10]],
+            *[
+                f"  {t['side']} {float(t['qty']):.4f} {t['symbol']} @ {float(t['price']):.2f}"
+                for t in trades[:10]
+            ],
         ]
         if warnings:
             lines.append("warnings:")

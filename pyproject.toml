@@ -35,6 +35,7 @@ dependencies = [
   "plotly>=5.20",
   "python-telegram-bot>=21.0",
   "pandas-market-calendars>=4.4",
+  "psutil>=5.9",
 ]
 
 [project.optional-dependencies]
@@ -54,6 +55,7 @@ dev = [
   "pytest-cov>=5.0",
   "pytest-xdist>=3.6",
   "pytest-benchmark>=4.0",
+  "pytest-randomly>=3.15",
   "hypothesis>=6.100",
   "freezegun>=1.5",
   "respx>=0.21",
@@ -64,6 +66,7 @@ dev = [
   "detect-secrets>=1.5",
   "pandas-stubs>=2.2",
   "types-PyYAML>=6.0",
+  "types-psutil>=5.9",
 ]
 
 [build-system]
@@ -84,6 +87,8 @@ default-groups = ["dev"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+# Python only: Markdown code blocks in docs/ and plans/ are prose, not formatted sources.
+include = ["*.py", "*.pyi", "**/pyproject.toml"]
 
 [tool.ruff.lint]
 select = [
@@ -97,6 +102,7 @@ select = [
   "SIM",              # simplify
   "RUF",              # ruff-specific
   "T20",              # no stray print() in library code
+  "BLE",              # blind except: only where justified with a noqa reason (spec section 5)
 ]
 ignore = [
   "D100", "D104", "D105", "D107",  # module/package/magic/__init__ docstrings
@@ -107,7 +113,7 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "T20", "DTZ"]
 "scripts/**" = ["D", "T20"]
-"src/kestrel/cli.py" = ["T20"]
+"src/kestrel/cli.py" = ["T20", "B008"]  # typer declares options as call defaults
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"

@@ -130,7 +130,7 @@ class ParquetCache:
         if single.stat().st_size > self.max_partition_bytes:
             single.unlink()
             parts.mkdir(parents=True, exist_ok=True)
-            for year, chunk in out.groupby(out.index.year):
+            for year, chunk in out.groupby(pd.DatetimeIndex(out.index).year):
                 chunk.to_parquet(parts / f"{year}.parquet", index=True)
             written = parts
         elif parts.is_dir():
@@ -145,7 +145,7 @@ class ParquetCache:
                 timeframe=timeframe,
                 source=source,
                 fetched_at=stamp,
-                rows=int(len(out)),
+                rows=len(out),
                 first_ts=out.index[0].isoformat(),
                 last_ts=out.index[-1].isoformat(),
                 path=str(written.relative_to(self.root)),

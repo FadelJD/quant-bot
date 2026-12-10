@@ -75,14 +75,19 @@ class StrategyParams(BaseModel):
 
 
 class Strategy:
-    """Base class for strategies. Subclasses set ``name``, ``Params``, ``requires`` and ``on_bar``."""
+    """Base class for strategies.
+
+    Subclasses set ``name``, ``Params``, ``requires`` and ``on_bar``.
+    """
 
     name: ClassVar[str] = "base"
     Params: ClassVar[type[StrategyParams]] = StrategyParams
     description: ClassVar[str] = ""
     cross_sectional: ClassVar[tuple[str, ...]] = ()
 
-    def __init__(self, params: StrategyParams, *, timeframe: str = "1d", universe: str = "") -> None:
+    def __init__(
+        self, params: StrategyParams, *, timeframe: str = "1d", universe: str = ""
+    ) -> None:
         """Create a strategy with validated params."""
         self.params = params
         self.timeframe = timeframe
@@ -144,12 +149,16 @@ def build_strategy(
     try:
         p = cls.Params.model_validate(dict(params or {}))
     except ValidationError as exc:
-        lines = [f"  {'.'.join(str(x) for x in e['loc']) or '<root>'}: {e['msg']}" for e in exc.errors()]
+        lines = [
+            f"  {'.'.join(str(x) for x in e['loc']) or '<root>'}: {e['msg']}" for e in exc.errors()
+        ]
         raise ConfigError(f"invalid params for strategy {name!r}:\n" + "\n".join(lines)) from exc
     return cls(p, timeframe=timeframe, universe=universe)
 
 
-def validate_targets(targets: Mapping[str, float], universe: tuple[str, ...] | list[str]) -> dict[str, float]:
+def validate_targets(
+    targets: Mapping[str, float], universe: tuple[str, ...] | list[str]
+) -> dict[str, float]:
     """Check strategy output: known symbols, finite values, sum at most 1 (+1e-9 tolerance).
 
     Negative weights are allowed through here so the engine can clamp and count them.

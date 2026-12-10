@@ -10,7 +10,7 @@ Backtest, validate, and paper-trade strategies across crypto and US equities, an
 | | |
 |---|---|
 | 📍 Branch | `claude/new-session-u3eief` (owner: create `develop` from it) |
-| 📄 Spec | `docs/kestrel spec` is the uploaded build spec; code follows its section numbers |
+| 📄 Spec | [`docs/SPEC.md`](docs/SPEC.md) is the build spec; code follows its section numbers. Frozen interfaces: [`docs/CONTRACTS.md`](docs/CONTRACTS.md) |
 | ✅ Written | Every module in `src/kestrel/` (milestones 1 to 12 as code) |
 | ❌ Executed | Nothing. No `uv sync`, no import check, no lint, no mypy, no pytest |
 | 🧾 Detail | `PROGRESS.txt`, `docs/BUILD_LOG.md`, `docs/OWNER_TODO.md` |

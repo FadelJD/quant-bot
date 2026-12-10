@@ -57,7 +57,9 @@ def assert_paper_endpoint(url: str, *, provider: str) -> str:
             )
         return clean
     if provider == "ccxt":
-        if any(clean.startswith(live) for live in KNOWN_LIVE_URLS) or not _SANDBOX_MARKERS.search(clean):
+        if any(clean.startswith(live) for live in KNOWN_LIVE_URLS) or not _SANDBOX_MARKERS.search(
+            clean
+        ):
             raise ConfigError(
                 f"refusing CCXT endpoint {url!r}: it does not look like a testnet or sandbox. "
                 "kestrel has no live-money mode."
@@ -70,7 +72,8 @@ def assert_sandbox_exchange(exchange_id: str) -> str:
     """Reject CCXT exchanges that have no sandbox."""
     if exchange_id not in CCXT_SANDBOX_EXCHANGES:
         raise ConfigError(
-            f"exchange {exchange_id!r} has no supported sandbox; allowed: {', '.join(CCXT_SANDBOX_EXCHANGES)}"
+            f"exchange {exchange_id!r} has no supported sandbox; "
+            f"allowed: {', '.join(CCXT_SANDBOX_EXCHANGES)}"
         )
     return exchange_id
 
