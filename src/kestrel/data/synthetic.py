@@ -63,7 +63,13 @@ def make_synthetic_ohlcv(
     low = np.maximum(low, 1e-6)
     vol_series = volume * np.exp(0.3 * rng.standard_normal(n))
     begin = ensure_utc(start) if start else datetime.fromisoformat("2022-01-01T00:00:00+00:00")
-    index = pd.date_range(begin, periods=n, freq=pd.Timedelta(seconds=TIMEFRAME_SECONDS[timeframe]), tz="UTC", name="ts")
+    index = pd.date_range(
+        begin,
+        periods=n,
+        freq=pd.Timedelta(seconds=TIMEFRAME_SECONDS[timeframe]),
+        tz="UTC",
+        name="ts",
+    )
     frame = pd.DataFrame(
         {"open": open_, "high": high, "low": low, "close": close, "volume": vol_series}, index=index
     )
@@ -90,9 +96,7 @@ def resample_path(frame: pd.DataFrame, seed: int, block: int = 20) -> pd.DataFra
         return frame.copy()
     close = frame["close"].to_numpy()
     log_ret = np.diff(np.log(close))
-    ratios = {
-        col: (frame[col].to_numpy() / close) for col in ("open", "high", "low")
-    }
+    ratios = {col: (frame[col].to_numpy() / close) for col in ("open", "high", "low")}
     volume = frame["volume"].to_numpy()
     n_blocks = int(np.ceil((n - 1) / block))
     starts = rng.integers(0, max(1, len(log_ret) - block + 1), size=n_blocks)

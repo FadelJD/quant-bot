@@ -94,7 +94,9 @@ class Portfolio:
             self.realised_pnl += realised
         self.fees_paid += fee
         self.slippage_paid += slippage_cost
-        trade = Trade(ts_signal, ts_fill, symbol, side, qty, price, fee, slippage_cost, reason, realised)
+        trade = Trade(
+            ts_signal, ts_fill, symbol, side, qty, price, fee, slippage_cost, reason, realised
+        )
         self.trades.append(trade)
         return trade
 
@@ -102,7 +104,9 @@ class Portfolio:
 
     def market_value(self, prices: dict[str, float]) -> float:
         """Sum of position values at ``prices``."""
-        return sum(p.qty * prices.get(s, p.avg_cost) for s, p in self.positions.items() if p.qty > 0)
+        return sum(
+            p.qty * prices.get(s, p.avg_cost) for s, p in self.positions.items() if p.qty > 0
+        )
 
     def equity(self, prices: dict[str, float]) -> float:
         """Cash plus market value."""
@@ -141,7 +145,9 @@ class Portfolio:
     def equity_curve(self) -> pd.DataFrame:
         """Equity curve indexed by bar timestamp (equity is marked at that bar's close)."""
         if not self._curve:
-            return pd.DataFrame(columns=["equity", "cash", "exposure", "drawdown", "n_positions"]).rename_axis("ts")
+            return pd.DataFrame(
+                columns=["equity", "cash", "exposure", "drawdown", "n_positions"]
+            ).rename_axis("ts")
         df = pd.DataFrame(self._curve).set_index("ts")
         df.index = pd.DatetimeIndex(df.index).tz_convert("UTC")
         df.index.name = "ts"
@@ -149,7 +155,18 @@ class Portfolio:
 
     def trade_log(self) -> pd.DataFrame:
         """Trade log as a DataFrame with the canonical column order."""
-        cols = ["ts_signal", "ts_fill", "symbol", "side", "qty", "price", "fee", "slippage_cost", "reason", "realised_pnl"]
+        cols = [
+            "ts_signal",
+            "ts_fill",
+            "symbol",
+            "side",
+            "qty",
+            "price",
+            "fee",
+            "slippage_cost",
+            "reason",
+            "realised_pnl",
+        ]
         if not self.trades:
             return pd.DataFrame(columns=cols)
         return pd.DataFrame([t.__dict__ for t in self.trades])[cols]

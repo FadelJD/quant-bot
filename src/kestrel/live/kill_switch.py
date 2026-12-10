@@ -19,7 +19,15 @@ log = get_logger(__name__)
 class KillSwitch:
     """``halt(reason)`` cancels open orders, flattens every position, writes the flag, notifies."""
 
-    def __init__(self, adapter: MarketAdapter, store: StateStore, notifier: Notifier, clock: Clock, *, strategy: str) -> None:
+    def __init__(
+        self,
+        adapter: MarketAdapter,
+        store: StateStore,
+        notifier: Notifier,
+        clock: Clock,
+        *,
+        strategy: str,
+    ) -> None:
         """Bind to one adapter, store and notifier."""
         self.adapter = adapter
         self.store = store
@@ -43,13 +51,24 @@ class KillSwitch:
             stamp = bar_ts or now
             for n, p in enumerate(self.adapter.get_positions()):
                 if p.qty > 0:
-                    req = OrderRequest(p.symbol, "sell", Decimal(str(p.qty)), client_order_id(self.strategy, p.symbol, stamp, 9000 + n))
+                    req = OrderRequest(
+                        p.symbol,
+                        "sell",
+                        Decimal(str(p.qty)),
+                        client_order_id(self.strategy, p.symbol, stamp, 9000 + n),
+                    )
                     self.adapter.place_order(req)
                     self.flatten_count += 1
         except AdapterError as exc:
             log.error("halt_flatten_failed", error=str(exc))
             self.store.add_event("halt", bar_ts, now, "halt_flatten_failed", {"error": str(exc)})
-        self.notifier.send(Alert("halt", "kestrel halted", f"reason: {reason}\nall positions flattened, open orders cancelled"))
+        self.notifier.send(
+            Alert(
+                "halt",
+                "kestrel halted",
+                f"reason: {reason}\nall positions flattened, open orders cancelled",
+            )
+        )
         return True
 
     def resume(self, confirmation: str) -> bool:

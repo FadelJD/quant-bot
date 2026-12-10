@@ -31,7 +31,9 @@ class BitkubAdapter:
         """Not implemented."""
         raise NotImplementedError(_MSG)
 
-    def get_bars(self, symbol: str, timeframe: str, start: datetime, end: datetime) -> pd.DataFrame:  # pragma: no cover
+    def get_bars(
+        self, symbol: str, timeframe: str, start: datetime, end: datetime
+    ) -> pd.DataFrame:  # pragma: no cover
         """Not implemented."""
         raise NotImplementedError(_MSG)
 

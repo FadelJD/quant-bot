@@ -21,7 +21,9 @@ def _default(obj: object) -> object:
     return str(obj)
 
 
-def metrics_payload(result: BacktestResult, validation: dict[str, Any] | None = None) -> dict[str, Any]:
+def metrics_payload(
+    result: BacktestResult, validation: dict[str, Any] | None = None
+) -> dict[str, Any]:
     """The ``metrics.json`` document."""
     return {
         "schema_version": SCHEMA_VERSION,
@@ -35,8 +37,13 @@ def metrics_payload(result: BacktestResult, validation: dict[str, Any] | None = 
     }
 
 
-def write_metrics_json(result: BacktestResult, path: Path, validation: dict[str, Any] | None = None) -> Path:
+def write_metrics_json(
+    result: BacktestResult, path: Path, validation: dict[str, Any] | None = None
+) -> Path:
     """Write ``metrics.json`` deterministically (sorted keys)."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(metrics_payload(result, validation), indent=2, sort_keys=True, default=_default), encoding="utf-8")
+    path.write_text(
+        json.dumps(metrics_payload(result, validation), indent=2, sort_keys=True, default=_default),
+        encoding="utf-8",
+    )
     return path

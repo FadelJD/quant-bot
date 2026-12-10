@@ -57,7 +57,9 @@ def assert_paper_endpoint(url: str, *, provider: str) -> str:
             )
         return clean
     if provider == "ccxt":
-        if any(clean.startswith(live) for live in KNOWN_LIVE_URLS) or not _SANDBOX_MARKERS.search(clean):
+        if any(clean.startswith(live) for live in KNOWN_LIVE_URLS) or not _SANDBOX_MARKERS.search(
+            clean
+        ):
             raise ConfigError(
                 f"refusing CCXT endpoint {url!r}: it does not look like a testnet or sandbox. "
                 "kestrel has no live-money mode."

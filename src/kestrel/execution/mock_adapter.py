@@ -157,9 +157,31 @@ class MockAdapter:
             self.scenario.reject_every_nth and self._n % self.scenario.reject_every_nth == 0
         )
         if rejected:
-            order = Order(oid, req.client_order_id, req.symbol, req.side, req.qty, Decimal(0), None, "rejected", now, now)
+            order = Order(
+                oid,
+                req.client_order_id,
+                req.symbol,
+                req.side,
+                req.qty,
+                Decimal(0),
+                None,
+                "rejected",
+                now,
+                now,
+            )
         elif req.symbol in self.scenario.timeout_symbols:
-            order = Order(oid, req.client_order_id, req.symbol, req.side, req.qty, Decimal(0), None, "open", now, now)
+            order = Order(
+                oid,
+                req.client_order_id,
+                req.symbol,
+                req.side,
+                req.qty,
+                Decimal(0),
+                None,
+                "open",
+                now,
+                now,
+            )
         else:
             order = self._fill(oid, req, now)
         self._orders[oid] = order
@@ -174,16 +196,42 @@ class MockAdapter:
         if req.side == "buy":
             cost = qty * price + fee
             if cost > self.cash:
-                return Order(oid, req.client_order_id, req.symbol, req.side, req.qty, Decimal(0), None, "rejected", now, now)
+                return Order(
+                    oid,
+                    req.client_order_id,
+                    req.symbol,
+                    req.side,
+                    req.qty,
+                    Decimal(0),
+                    None,
+                    "rejected",
+                    now,
+                    now,
+                )
             self.cash -= cost
             new_q = q0 + qty
-            self._positions[req.symbol] = (new_q, (q0 * c0 + qty * price) / new_q if new_q else Decimal(0))
+            self._positions[req.symbol] = (
+                new_q,
+                (q0 * c0 + qty * price) / new_q if new_q else Decimal(0),
+            )
         else:
             qty = min(qty, q0)
             self.cash += qty * price - fee
             self._positions[req.symbol] = (q0 - qty, c0 if q0 - qty > 0 else Decimal(0))
         status: Any = "filled" if qty == req.qty else "partially_filled"
-        return Order(oid, req.client_order_id, req.symbol, req.side, req.qty, qty, price, status, now, now, fee)
+        return Order(
+            oid,
+            req.client_order_id,
+            req.symbol,
+            req.side,
+            req.qty,
+            qty,
+            price,
+            status,
+            now,
+            now,
+            fee,
+        )
 
     def settle_open(self) -> None:
         """Fill every open order (simulates a delayed fill after a timeout)."""
@@ -199,7 +247,19 @@ class MockAdapter:
         if o is None:
             raise AdapterError(f"mock: unknown order {order_id}")
         if not o.terminal:
-            self._orders[order_id] = Order(o.order_id, o.client_order_id, o.symbol, o.side, o.qty, o.filled_qty, o.avg_fill_price, "cancelled", o.submitted_at, self.clock.now(), o.fee)
+            self._orders[order_id] = Order(
+                o.order_id,
+                o.client_order_id,
+                o.symbol,
+                o.side,
+                o.qty,
+                o.filled_qty,
+                o.avg_fill_price,
+                "cancelled",
+                o.submitted_at,
+                self.clock.now(),
+                o.fee,
+            )
 
     def get_order(self, order_id: str) -> Order:
         """Look up an order."""

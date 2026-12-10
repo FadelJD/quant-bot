@@ -21,7 +21,9 @@ class LimitReport:
     notes: list[str] = field(default_factory=list)
 
 
-def clamp_weights(targets: Mapping[str, float], cfg: RiskConfig, report: LimitReport) -> dict[str, float]:
+def clamp_weights(
+    targets: Mapping[str, float], cfg: RiskConfig, report: LimitReport
+) -> dict[str, float]:
     """Clamp negatives to 0, cap per symbol, and scale gross exposure pro rata."""
     out: dict[str, float] = {}
     for s, w in targets.items():
@@ -111,6 +113,13 @@ def apply_limits(
     report = LimitReport()
     weights = clamp_weights(targets, cfg, report)
     orders = weights_to_orders(
-        weights, equity=equity, positions=positions, prices=prices, meta=meta, cfg=cfg, report=report, reason=reason
+        weights,
+        equity=equity,
+        positions=positions,
+        prices=prices,
+        meta=meta,
+        cfg=cfg,
+        report=report,
+        reason=reason,
     )
     return orders, report

@@ -9,7 +9,9 @@ from __future__ import annotations
 import pandas as pd
 
 
-def add_cross_sectional(frames: dict[str, pd.DataFrame], columns: list[str]) -> dict[str, pd.DataFrame]:
+def add_cross_sectional(
+    frames: dict[str, pd.DataFrame], columns: list[str]
+) -> dict[str, pd.DataFrame]:
     """Add ``xs_rank_<col>`` (percentile rank) and ``xs_z_<col>`` (z-score) for each column.
 
     Args:

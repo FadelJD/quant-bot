@@ -23,7 +23,9 @@ def main() -> None:
     (ROOT / "crypto").mkdir(parents=True, exist_ok=True)
     src = CcxtSource("binance")
     for s in CRYPTO:
-        f = src.fetch(s, "1d", START, END)[["open", "high", "low", "close", "volume"]].astype("float32")
+        f = src.fetch(s, "1d", START, END)[["open", "high", "low", "close", "volume"]].astype(
+            "float32"
+        )
         f.to_parquet(ROOT / "crypto" / f"{s.replace('/', '_')}_1d.parquet")
         print(s, len(f))
     key, sec = os.environ.get("APCA_API_KEY_ID"), os.environ.get("APCA_API_SECRET_KEY")
@@ -31,7 +33,9 @@ def main() -> None:
         (ROOT / "equities").mkdir(exist_ok=True)
         a = AlpacaSource("equities", key, sec)
         for s in STOCKS:
-            f = a.fetch(s, "1d", START, END)[["open", "high", "low", "close", "volume"]].astype("float32")
+            f = a.fetch(s, "1d", START, END)[["open", "high", "low", "close", "volume"]].astype(
+                "float32"
+            )
             f.to_parquet(ROOT / "equities" / f"{s}_1d.parquet")
             print(s, len(f))
     else:

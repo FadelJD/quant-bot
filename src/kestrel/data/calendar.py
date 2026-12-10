@@ -122,7 +122,9 @@ class NyseCalendar:
             if self.is_open(candidate - timedelta(seconds=1)):
                 return candidate
             candidate = self.next_open(candidate)
-            candidate = datetime.fromtimestamp((int(candidate.timestamp()) // step + 1) * step, tz=UTC)
+            candidate = datetime.fromtimestamp(
+                (int(candidate.timestamp()) // step + 1) * step, tz=UTC
+            )
         raise ValueError("no bar boundary found")  # pragma: no cover
 
     def sessions(self, start: datetime, end: datetime) -> pd.DatetimeIndex:

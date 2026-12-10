@@ -16,7 +16,11 @@ from rich.table import Table
 from kestrel import __version__
 from kestrel.errors import KestrelError
 
-app = typer.Typer(help="Backtest, validate, and paper-trade strategies, and find out when a backtest is lying. Paper only.", no_args_is_help=True, rich_markup_mode="markdown")
+app = typer.Typer(
+    help="Backtest, validate, and paper-trade strategies, and find out when a backtest is lying. Paper only.",
+    no_args_is_help=True,
+    rich_markup_mode="markdown",
+)
 data_app = typer.Typer(help="Fill and check the bar cache.")
 strategies_app = typer.Typer(help="List strategies and print parameter schemas.")
 state_app = typer.Typer(help="Inspect the live state store.")
@@ -40,7 +44,9 @@ def _emit(obj: Any, as_json: bool) -> None:
 
 
 @app.callback()
-def _root(version: bool = typer.Option(False, "--version", help="Print the version and exit.")) -> None:
+def _root(
+    version: bool = typer.Option(False, "--version", help="Print the version and exit."),
+) -> None:
     if version:
         console.print(f"kestrel {__version__}")
         raise typer.Exit()
@@ -96,7 +102,10 @@ def doctor(json_out: bool = typer.Option(False, "--json", help="Machine-readable
         "cached_series": len(cache.series()),
         "disk_free_gb": round(usage.free / 1e9, 1),
         "ml_extra": _importable("lightgbm"),
-        "paper_endpoints": {"alpaca": "https://paper-api.alpaca.markets", "ccxt": "sandbox via set_sandbox_mode(True)"},
+        "paper_endpoints": {
+            "alpaca": "https://paper-api.alpaca.markets",
+            "ccxt": "sandbox via set_sandbox_mode(True)",
+        },
         "ai_tokens_this_month": _llm_tokens(),
     }
     if json_out:
@@ -158,7 +167,10 @@ def data_fetch(
         secrets = Secrets()
         key = None
         if secrets.apca_api_key_id and secrets.apca_api_secret_key:
-            key = (secrets.apca_api_key_id.get_secret_value(), secrets.apca_api_secret_key.get_secret_value())
+            key = (
+                secrets.apca_api_key_id.get_secret_value(),
+                secrets.apca_api_secret_key.get_secret_value(),
+            )
         svc = DataService.from_config(cfg, market, alpaca_key=key)
         start = datetime.fromisoformat(from_).replace(tzinfo=UTC)
         end = datetime.fromisoformat(to).replace(tzinfo=UTC) if to else datetime.now(tz=UTC)
@@ -188,7 +200,21 @@ def data_check(json_out: bool = typer.Option(False, "--json")) -> None:
     for c in ("market", "symbol", "timeframe", "rows", "first", "last", "status", "detail"):
         t.add_column(c)
     for r in rows:
-        t.add_row(*[str(r[c]) for c in ("market", "symbol", "timeframe", "rows", "first", "last", "status", "detail")])
+        t.add_row(
+            *[
+                str(r[c])
+                for c in (
+                    "market",
+                    "symbol",
+                    "timeframe",
+                    "rows",
+                    "first",
+                    "last",
+                    "status",
+                    "detail",
+                )
+            ]
+        )
     console.print(t)
 
 
@@ -212,7 +238,19 @@ def _summary_table(metrics: dict[str, Any], title: str) -> Table:
     t = Table(title=title)
     t.add_column("metric")
     t.add_column("value", justify="right")
-    for k in ("total_return", "cagr", "sharpe", "sortino", "max_drawdown", "calmar", "n_trades", "hit_rate", "turnover_annual", "fees_pct_of_gross_pnl", "clamped_shorts"):
+    for k in (
+        "total_return",
+        "cagr",
+        "sharpe",
+        "sortino",
+        "max_drawdown",
+        "calmar",
+        "n_trades",
+        "hit_rate",
+        "turnover_annual",
+        "fees_pct_of_gross_pnl",
+        "clamped_shorts",
+    ):
         v = metrics.get(k)
         t.add_row(k, f"{v:.4f}" if isinstance(v, float) else str(v))
     return t
@@ -224,7 +262,9 @@ def backtest(
     strategy: str | None = typer.Option(None, "--strategy"),
     from_: str | None = typer.Option(None, "--from"),
     to: str | None = typer.Option(None, "--to"),
-    enforce_halts: bool = typer.Option(False, "--enforce-halts", help="Flatten and stop on risk breaches as the live loop would."),
+    enforce_halts: bool = typer.Option(
+        False, "--enforce-halts", help="Flatten and stop on risk breaches as the live loop would."
+    ),
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
     """Run one backtest; writes reports/<run_id>/report.html and metrics.json.
@@ -245,7 +285,9 @@ def backtest(
         _fail(exc)
         return
     if json_out:
-        _emit({"run_id": res.run_id, "report": str(out / "report.html"), "metrics": res.metrics}, True)
+        _emit(
+            {"run_id": res.run_id, "report": str(out / "report.html"), "metrics": res.metrics}, True
+        )
         return
     console.print(_summary_table(res.metrics, f"{res.strategy} {res.run_id}"))
     console.print(f"report: {out / 'report.html'}")
@@ -255,7 +297,9 @@ def backtest(
 def validate(
     config: Path = typer.Option(..., "--config"),
     strategy: str | None = typer.Option(None, "--strategy"),
-    n_trials: int | None = typer.Option(None, "--n-trials", help="Variants tried, for the deflated Sharpe."),
+    n_trials: int | None = typer.Option(
+        None, "--n-trials", help="Variants tried, for the deflated Sharpe."
+    ),
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
     """Run the full validation suite and write the verdict next to the report.
@@ -274,7 +318,12 @@ def validate(
         rep = run_validation(cfg, frames, result=res, n_trials=n_trials)  # type: ignore[arg-type]
         out = Path(cfg.reports_dir) / res.run_id
         rep.save(out / "validation.json")
-        render_report(res, out / "report.html", validation=json.loads(rep.to_json()), display_tz=cfg.display_tz)
+        render_report(
+            res,
+            out / "report.html",
+            validation=json.loads(rep.to_json()),
+            display_tz=cfg.display_tz,
+        )
         write_metrics_json(res, out / "metrics.json", validation=json.loads(rep.to_json()))
     except KestrelError as exc:
         _fail(exc)
@@ -292,7 +341,9 @@ def validate(
 @app.command()
 def sweep(
     config: Path = typer.Option(..., "--config"),
-    param: list[str] = typer.Option(..., "--param", help="name=start:stop:step (inclusive), repeatable."),
+    param: list[str] = typer.Option(
+        ..., "--param", help="name=start:stop:step (inclusive), repeatable."
+    ),
     json_out: bool = typer.Option(False, "--json"),
 ) -> None:
     """Grid run over parameters; writes a sensitivity table (CSV) and prints it.
@@ -322,7 +373,14 @@ def sweep(
             c.strategy.params = {**cfg.strategy.params, **dict(zip(axes, combo, strict=True))}
             try:
                 res = run_backtest(c, frames=frames)
-                rows.append({**dict(zip(axes, combo, strict=True)), "sharpe": res.metrics["sharpe"], "max_drawdown": res.metrics["max_drawdown"], "n_trades": res.metrics["n_trades"]})
+                rows.append(
+                    {
+                        **dict(zip(axes, combo, strict=True)),
+                        "sharpe": res.metrics["sharpe"],
+                        "max_drawdown": res.metrics["max_drawdown"],
+                        "n_trades": res.metrics["n_trades"],
+                    }
+                )
             except KestrelError as exc:
                 rows.append({**dict(zip(axes, combo, strict=True)), "error": str(exc)})
     except KestrelError as exc:
@@ -345,13 +403,20 @@ def sweep(
     for c in cols:
         t.add_column(c)
     for r in rows:
-        t.add_row(*[f"{r.get(c, ''):.3f}" if isinstance(r.get(c), float) else str(r.get(c, "")) for c in cols])
+        t.add_row(
+            *[
+                f"{r.get(c, ''):.3f}" if isinstance(r.get(c), float) else str(r.get(c, ""))
+                for c in cols
+            ]
+        )
     console.print(t)
     console.print(f"written: {path}  (n_trials for validate: {len(rows)})")
 
 
 @app.command()
-def report(run_id: str = typer.Option(..., "--run-id"), reports_dir: Path = typer.Option(Path("reports"))) -> None:
+def report(
+    run_id: str = typer.Option(..., "--run-id"), reports_dir: Path = typer.Option(Path("reports"))
+) -> None:
     """Regenerate the HTML report from a run's metrics.json (requires a re-run for the curve).
 
     Example: `kestrel report --run-id sma_cross-crypto-20220101-20251231-abcd1234`
@@ -360,7 +425,9 @@ def report(run_id: str = typer.Option(..., "--run-id"), reports_dir: Path = type
     if not path.exists():
         err.print(f"[red]no metrics.json for run {run_id}[/red]")
         raise typer.Exit(code=1)
-    console.print(f"report for {run_id} lives at {reports_dir / run_id / 'report.html'}; re-run `kestrel backtest` with the same config to regenerate the curve.")
+    console.print(
+        f"report for {run_id} lives at {reports_dir / run_id / 'report.html'}; re-run `kestrel backtest` with the same config to regenerate the curve."
+    )
 
 
 # --------------------------------------------------------------------------- run / halt / resume / state
@@ -369,7 +436,11 @@ def report(run_id: str = typer.Option(..., "--run-id"), reports_dir: Path = type
 @app.command()
 def run(
     config: Path = typer.Option(..., "--config"),
-    i_understand_this_is_overfit: bool = typer.Option(False, "--i-understand-this-is-overfit", help="Start even if the last validation verdict was fail."),
+    i_understand_this_is_overfit: bool = typer.Option(
+        False,
+        "--i-understand-this-is-overfit",
+        help="Start even if the last validation verdict was fail.",
+    ),
 ) -> None:
     """Start the paper loop in the foreground (supervision is external; see docs/runbook.md).
 
@@ -392,29 +463,49 @@ def run(
         configure_logging(Path("logs"))
         secrets = Secrets()
         # Refuse a strategy whose last validation verdict was fail.
-        verdicts = sorted(Path(cfg.reports_dir).glob(f"{cfg.strategy.name}-{cfg.market}-*/validation.json"))
+        verdicts = sorted(
+            Path(cfg.reports_dir).glob(f"{cfg.strategy.name}-{cfg.market}-*/validation.json")
+        )
         if verdicts:
             last = ValidationReport.load(verdicts[-1])
             if last.verdict == "fail" and not i_understand_this_is_overfit:
-                raise KestrelError(f"last validation verdict for {cfg.strategy.name} is FAIL ({verdicts[-1]}); pass --i-understand-this-is-overfit to override")
+                raise KestrelError(
+                    f"last validation verdict for {cfg.strategy.name} is FAIL ({verdicts[-1]}); pass --i-understand-this-is-overfit to override"
+                )
             if last.verdict == "fail":
-                err.print("[bold red]WARNING: starting a strategy whose validation verdict is FAIL (override flag given)[/bold red]")
+                err.print(
+                    "[bold red]WARNING: starting a strategy whose validation verdict is FAIL (override flag given)[/bold red]"
+                )
         uni = load_universe(cfg.universe, cfg.universe_dir)
         clock = RealClock()
-        strategy = build_strategy(cfg.strategy.name, cfg.strategy.params, timeframe=cfg.timeframe, universe=cfg.universe)
+        strategy = build_strategy(
+            cfg.strategy.name, cfg.strategy.params, timeframe=cfg.timeframe, universe=cfg.universe
+        )
         adapter: Any
         if cfg.adapter.kind == "alpaca":
             from kestrel.execution.alpaca_adapter import AlpacaAdapter
 
             if not (secrets.apca_api_key_id and secrets.apca_api_secret_key):
-                raise KestrelError("APCA_API_KEY_ID and APCA_API_SECRET_KEY are required for the alpaca adapter")
-            adapter = AlpacaAdapter(secrets.apca_api_key_id.get_secret_value(), secrets.apca_api_secret_key.get_secret_value(), market=cfg.market)
+                raise KestrelError(
+                    "APCA_API_KEY_ID and APCA_API_SECRET_KEY are required for the alpaca adapter"
+                )
+            adapter = AlpacaAdapter(
+                secrets.apca_api_key_id.get_secret_value(),
+                secrets.apca_api_secret_key.get_secret_value(),
+                market=cfg.market,
+            )
         elif cfg.adapter.kind == "ccxt":
             from kestrel.execution.ccxt_adapter import CcxtAdapter
 
             if not (secrets.kestrel_ccxt_api_key and secrets.kestrel_ccxt_secret):
-                raise KestrelError("KESTREL_CCXT_API_KEY and KESTREL_CCXT_SECRET are required for the ccxt adapter")
-            adapter = CcxtAdapter(cfg.adapter.exchange, secrets.kestrel_ccxt_api_key.get_secret_value(), secrets.kestrel_ccxt_secret.get_secret_value())
+                raise KestrelError(
+                    "KESTREL_CCXT_API_KEY and KESTREL_CCXT_SECRET are required for the ccxt adapter"
+                )
+            adapter = CcxtAdapter(
+                cfg.adapter.exchange,
+                secrets.kestrel_ccxt_api_key.get_secret_value(),
+                secrets.kestrel_ccxt_secret.get_secret_value(),
+            )
         else:
             from kestrel.data.service import DataService
 
@@ -426,14 +517,30 @@ def run(
 
             from datetime import timedelta
 
-            adapter = MockAdapter(market=cfg.market, clock=clock, price_feed=feed, initial_cash=cfg.backtest.initial_cash)
+            adapter = MockAdapter(
+                market=cfg.market,
+                clock=clock,
+                price_feed=feed,
+                initial_cash=cfg.backtest.initial_cash,
+            )
         store = StateStore(cfg.live.state_dir / "kestrel.db", config_key=str(config))
         notifier = build_notifier(cfg.notify, secrets)
         run_id = f"{cfg.strategy.name}-{cfg.market}-paper-{cfg.adapter.kind}"
-        runner = LiveRunner(cfg, strategy=strategy, adapter=adapter, clock=clock, store=store, notifier=notifier, symbols=uni.symbols, run_id=run_id)
+        runner = LiveRunner(
+            cfg,
+            strategy=strategy,
+            adapter=adapter,
+            clock=clock,
+            store=store,
+            notifier=notifier,
+            symbols=uni.symbols,
+            run_id=run_id,
+        )
         with InstanceLock(cfg.live.state_dir / f"{config.stem}.lock"):
             runner.start()
-            console.print(f"paper loop started: {run_id}; adapter {adapter.name}; notifier {notifier.name}. Ctrl+C to stop.")
+            console.print(
+                f"paper loop started: {run_id}; adapter {adapter.name}; notifier {notifier.name}. Ctrl+C to stop."
+            )
             runner.run_forever()
     except KeyboardInterrupt:
         console.print("stopped")
@@ -448,7 +555,11 @@ def _store(state_dir: Path, config: Path | None) -> Any:
 
 
 @app.command()
-def halt(reason: str = typer.Option(..., "--reason"), state_dir: Path = typer.Option(Path("state")), config: Path | None = typer.Option(None, "--config")) -> None:
+def halt(
+    reason: str = typer.Option(..., "--reason"),
+    state_dir: Path = typer.Option(Path("state")),
+    config: Path | None = typer.Option(None, "--config"),
+) -> None:
     """Set the halt flag through the state store (the running loop flattens on its next cycle).
 
     Example: `kestrel halt --reason "manual stop"`
@@ -459,7 +570,10 @@ def halt(reason: str = typer.Option(..., "--reason"), state_dir: Path = typer.Op
 
 
 @app.command()
-def resume(state_dir: Path = typer.Option(Path("state")), config: Path | None = typer.Option(None, "--config")) -> None:
+def resume(
+    state_dir: Path = typer.Option(Path("state")),
+    config: Path | None = typer.Option(None, "--config"),
+) -> None:
     """Clear the halt flag.
 
     Example: `kestrel resume`
@@ -470,13 +584,22 @@ def resume(state_dir: Path = typer.Option(Path("state")), config: Path | None = 
 
 
 @state_app.command("show")
-def state_show(state_dir: Path = typer.Option(Path("state")), config: Path | None = typer.Option(None, "--config"), json_out: bool = typer.Option(False, "--json")) -> None:
+def state_show(
+    state_dir: Path = typer.Option(Path("state")),
+    config: Path | None = typer.Option(None, "--config"),
+    json_out: bool = typer.Option(False, "--json"),
+) -> None:
     """Print positions, cash, last cycle and halt status.
 
     Example: `kestrel state show`
     """
     store = _store(state_dir, config)
-    payload = {"status": store.status(), "equity": store.equity_summary(), "positions": store.positions(), "signals": store.last_signals()}
+    payload = {
+        "status": store.status(),
+        "equity": store.equity_summary(),
+        "positions": store.positions(),
+        "signals": store.last_signals(),
+    }
     if json_out:
         _emit(payload, True)
         return

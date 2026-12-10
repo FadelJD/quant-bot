@@ -66,7 +66,12 @@ def find_gaps(index: pd.DatetimeIndex, timeframe: str, market: str) -> GapReport
     bars = (diffs / step).to_numpy()
     if market == "equities":
         # A gap is fine when it crosses a non-trading day; crude but sufficient for daily bars.
-        weekend = np.array([(a.dayofweek >= 4) or (b.dayofweek == 0) for a, b in zip(index[:-1], index[1:], strict=True)])
+        weekend = np.array(
+            [
+                (a.dayofweek >= 4) or (b.dayofweek == 0)
+                for a, b in zip(index[:-1], index[1:], strict=True)
+            ]
+        )
         bad = (bars > 1.0001) & ~weekend & (bars > 4)
     else:
         bad = bars > 1.0001

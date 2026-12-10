@@ -47,10 +47,19 @@ class Reconciler:
             if abs(b - local) > 1e-9:
                 notional = abs(b - local) * prices.get(sym, 0.0)
                 drift += notional
-                diffs.append({"symbol": sym, "broker_qty": b, "local_qty": local, "notional": notional})
+                diffs.append(
+                    {"symbol": sym, "broker_qty": b, "local_qty": local, "notional": notional}
+                )
         cash = float(broker_balance.cash)
         if local_cash is not None and abs(cash - local_cash) > max(1.0, 1e-6 * abs(cash)):
-            diffs.append({"symbol": "CASH", "broker_qty": cash, "local_qty": local_cash, "notional": abs(cash - local_cash)})
+            diffs.append(
+                {
+                    "symbol": "CASH",
+                    "broker_qty": cash,
+                    "local_qty": local_cash,
+                    "notional": abs(cash - local_cash),
+                }
+            )
             drift += abs(cash - local_cash)
         return ReconcileResult(bp, costs, cash, float(broker_balance.equity), drift, diffs)
 
@@ -58,7 +67,12 @@ class Reconciler:
     def positions_from(result: ReconcileResult, prices: dict[str, float]) -> list[dict[str, Any]]:
         """Snapshot rows for the state store."""
         return [
-            {"symbol": s, "qty": q, "avg_cost": result.avg_costs.get(s, 0.0), "market_value": q * prices.get(s, 0.0)}
+            {
+                "symbol": s,
+                "qty": q,
+                "avg_cost": result.avg_costs.get(s, 0.0),
+                "market_value": q * prices.get(s, 0.0),
+            }
             for s, q in sorted(result.positions.items())
         ]
 

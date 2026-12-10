@@ -84,7 +84,9 @@ class Backtester:
         self.risk = risk or RiskEngine(cfg.risk, initial_equity=cfg.backtest.initial_cash)
         self.enforce_halts = enforce_halts
         self.run_id = run_id
-        self.fill_model = FillModel(cfg.backtest.fees, cfg.backtest.slippage, cfg.backtest.max_participation)
+        self.fill_model = FillModel(
+            cfg.backtest.fees, cfg.backtest.slippage, cfg.backtest.max_participation
+        )
         self.symbols = tuple(sorted(frames))
         self.events: list[dict[str, Any]] = []
 
@@ -97,7 +99,9 @@ class Backtester:
         builder = FeatureBuilder(per_year=self.cfg.annualisation)
         requires = [*self.strategy.requires, *self._regime_names()]
         xs = list(self.strategy.cross_sectional) or None
-        return builder.build(self.frames, requires, timeframe=self.cfg.timeframe, cross_sectional=xs)
+        return builder.build(
+            self.frames, requires, timeframe=self.cfg.timeframe, cross_sectional=xs
+        )
 
     def _warmup(self) -> int:
         base = FeatureBuilder.warmup(self.strategy.requires)
@@ -109,7 +113,9 @@ class Backtester:
         """Run the backtest and return the result."""
         cfg = self.cfg
         if cfg.backtest.fill_at == "this_close":
-            log.warning("fill_at_this_close", note="diagnostics only; fills at the decision bar's close")
+            log.warning(
+                "fill_at_this_close", note="diagnostics only; fills at the decision bar's close"
+            )
         feats = self._features()
         calendar = sorted(set().union(*(set(f.index) for f in feats.values())))
         calendar = [t for t in calendar if cfg.backtest.start_ts <= t <= cfg.backtest.end_ts]
@@ -142,7 +148,9 @@ class Backtester:
             if breach:
                 self.events.append({"ts": ts.isoformat(), "type": "risk_breach", "reason": breach})
                 if self.enforce_halts:
-                    pending.extend((ts, o) for o in self.risk.flatten_orders(portfolio.qtys(), closes))
+                    pending.extend(
+                        (ts, o) for o in self.risk.flatten_orders(portfolio.qtys(), closes)
+                    )
                     log.critical("halt", reason=breach, ts=ts.isoformat())
                 else:
                     self.risk.clear_halt()
@@ -152,8 +160,13 @@ class Backtester:
 
             # 3. Context and strategy decision.
             views = {s: feats[s].iloc[: index_pos[s][ts] + 1] for s in bars}
-            regimes = {s: {n: float(bars[s].get(n, float("nan"))) for n in self._regime_names()} for s in bars}
-            regime_rows.append({"ts": ts, **{n: _majority(regimes, n) for n in self._regime_names()}})
+            regimes = {
+                s: {n: float(bars[s].get(n, float("nan"))) for n in self._regime_names()}
+                for s in bars
+            }
+            regime_rows.append(
+                {"ts": ts, **{n: _majority(regimes, n) for n in self._regime_names()}}
+            )
             ctx = BarContext(
                 ts=ts.to_pydatetime(),
                 features=views,
@@ -227,19 +240,39 @@ class Backtester:
                 self.events.append({"ts": ts.isoformat(), "type": "no_bar", "symbol": order.symbol})
                 continue
             meta = self.meta.get(order.symbol, default_meta(order.symbol, self.cfg.market))
-            result = self.fill_model.fill(order, ref_price=prices[order.symbol], bar_volume=volumes[order.symbol], meta=meta)
+            result = self.fill_model.fill(
+                order, ref_price=prices[order.symbol], bar_volume=volumes[order.symbol], meta=meta
+            )
             if result.cancelled_qty > 1e-12:
                 self.events.append(
-                    {"ts": ts.isoformat(), "type": "partial_or_cancel", "symbol": order.symbol, "cancelled_qty": result.cancelled_qty, "reason": result.reason}
+                    {
+                        "ts": ts.isoformat(),
+                        "type": "partial_or_cancel",
+                        "symbol": order.symbol,
+                        "cancelled_qty": result.cancelled_qty,
+                        "reason": result.reason,
+                    }
                 )
             if not result.filled:
                 continue
-            if order.side == "buy" and result.qty * result.price + result.fee > portfolio.cash + 1e-9:
+            if (
+                order.side == "buy"
+                and result.qty * result.price + result.fee > portfolio.cash + 1e-9
+            ):
                 affordable = meta.round_qty(max(portfolio.cash - result.fee, 0.0) / result.price)
                 if affordable <= 0 or affordable * result.price < meta.min_notional:
-                    self.events.append({"ts": ts.isoformat(), "type": "insufficient_cash", "symbol": order.symbol})
+                    self.events.append(
+                        {"ts": ts.isoformat(), "type": "insufficient_cash", "symbol": order.symbol}
+                    )
                     continue
-                result = result.__class__(affordable, result.price, affordable * result.price * self.cfg.backtest.fees.rate_bps / 1e4, result.slippage_cost * affordable / result.qty, result.cancelled_qty + result.qty - affordable, "cash_cap")
+                result = result.__class__(
+                    affordable,
+                    result.price,
+                    affordable * result.price * self.cfg.backtest.fees.rate_bps / 1e4,
+                    result.slippage_cost * affordable / result.qty,
+                    result.cancelled_qty + result.qty - affordable,
+                    "cash_cap",
+                )
             trade = portfolio.apply_fill(
                 ts_signal=ts_signal,
                 ts_fill=ts.to_pydatetime(),
@@ -251,7 +284,17 @@ class Backtester:
                 slippage_cost=result.slippage_cost,
                 reason=order.reason,
             )
-            self.strategy.on_fill(Fill(trade.ts_fill, trade.symbol, trade.side, trade.qty, trade.price, trade.fee, trade.reason))
+            self.strategy.on_fill(
+                Fill(
+                    trade.ts_fill,
+                    trade.symbol,
+                    trade.side,
+                    trade.qty,
+                    trade.price,
+                    trade.fee,
+                    trade.reason,
+                )
+            )
 
 
 def _majority(regimes: dict[str, dict[str, float]], name: str) -> float:

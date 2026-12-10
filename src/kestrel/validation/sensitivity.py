@@ -7,13 +7,17 @@ from collections.abc import Callable
 from typing import Any
 
 
-def neighbour_grid(params: dict[str, Any], step: float = 0.2, max_params: int = 3) -> list[dict[str, Any]]:
+def neighbour_grid(
+    params: dict[str, Any], step: float = 0.2, max_params: int = 3
+) -> list[dict[str, Any]]:
     """Return the grid of ``params`` perturbed by ``+-step`` on each numeric field (3^k points).
 
     Integer params stay integers and never collapse onto the centre; non-numeric and boolean
     fields are left untouched. At most ``max_params`` numeric fields are varied.
     """
-    numeric = [k for k, v in params.items() if isinstance(v, int | float) and not isinstance(v, bool)][:max_params]
+    numeric = [
+        k for k, v in params.items() if isinstance(v, int | float) and not isinstance(v, bool)
+    ][:max_params]
     if not numeric:
         return [dict(params)]
     axes: list[list[Any]] = []
@@ -63,8 +67,15 @@ def parameter_sensitivity(
         centre_sharpe = evaluate(params)
     valid = [pt["sharpe"] for pt in points if pt["sharpe"] is not None and pt["params"] != params]
     min_nb = min(valid) if valid else None
-    sharp = bool(centre_sharpe is not None and centre_sharpe > 0 and min_nb is not None and min_nb < (1 - drop_threshold) * centre_sharpe)
-    numeric = [k for k, v in params.items() if isinstance(v, int | float) and not isinstance(v, bool)][:2]
+    sharp = bool(
+        centre_sharpe is not None
+        and centre_sharpe > 0
+        and min_nb is not None
+        and min_nb < (1 - drop_threshold) * centre_sharpe
+    )
+    numeric = [
+        k for k, v in params.items() if isinstance(v, int | float) and not isinstance(v, bool)
+    ][:2]
     return {
         "centre": centre_sharpe,
         "points": points,

@@ -54,7 +54,14 @@ class SyntheticSource:
         n = int((e - s).total_seconds() // TIMEFRAME_SECONDS[timeframe]) + 1
         seed = sum(ord(c) for c in symbol) * 7919
         frame = make_synthetic_ohlcv(
-            seed, self.drift, self.vol, n, start=s, timeframe=timeframe, symbol=symbol, market=self.market
+            seed,
+            self.drift,
+            self.vol,
+            n,
+            start=s,
+            timeframe=timeframe,
+            symbol=symbol,
+            market=self.market,
         )
         return frame[(frame.index >= s) & (frame.index <= e)]
 
@@ -108,7 +115,9 @@ class CcxtSource:
         self.exchange_id = exchange_id
         self.page_limit = page_limit
         self._sleep = sleep
-        self.bucket = TokenBucket(rate=rate_per_second, capacity=rate_per_second, **({"sleep": sleep} if sleep else {}))
+        self.bucket = TokenBucket(
+            rate=rate_per_second, capacity=rate_per_second, **({"sleep": sleep} if sleep else {})
+        )
         self._exchange = exchange
         self.name = f"ccxt:{exchange_id}"
 
@@ -139,7 +148,9 @@ class CcxtSource:
             while since <= end_ms:
                 self.bucket.acquire()
                 page = with_backoff(
-                    lambda: self.exchange.fetch_ohlcv(symbol, timeframe, since=since, limit=self.page_limit),
+                    lambda: self.exchange.fetch_ohlcv(
+                        symbol, timeframe, since=since, limit=self.page_limit
+                    ),
                     is_rate_limited=self._is_rate_limited,
                     **({"sleep": self._sleep} if self._sleep else {}),
                 )
@@ -155,10 +166,12 @@ class CcxtSource:
                     break
         except DataError:
             raise
-        except Exception as exc:  # noqa: BLE001 - CCXT raises a wide family; translate at the edge
+        except Exception as exc:
             msg = str(exc)
             if "restricted location" in msg.lower() or "451" in msg or "403" in msg:
-                raise AdapterError(f"provider {self.exchange_id} blocked from this region: {msg}") from exc
+                raise AdapterError(
+                    f"provider {self.exchange_id} blocked from this region: {msg}"
+                ) from exc
             raise DataError(f"ccxt fetch failed for {symbol} {timeframe}: {msg}") from exc
         if not rows:
             return empty_ohlcv(symbol, self.market, timeframe)
@@ -211,12 +224,20 @@ class AlpacaSource:
         s, e = ensure_utc(start), ensure_utc(end)
         try:
             if self.market == "equities":
-                req = StockBarsRequest(symbol_or_symbols=symbol, timeframe=unit_map[timeframe], start=s, end=e, feed="iex")
+                req = StockBarsRequest(
+                    symbol_or_symbols=symbol,
+                    timeframe=unit_map[timeframe],
+                    start=s,
+                    end=e,
+                    feed="iex",
+                )
                 bars = self.client.get_stock_bars(req)
             else:
-                req = CryptoBarsRequest(symbol_or_symbols=symbol, timeframe=unit_map[timeframe], start=s, end=e)
+                req = CryptoBarsRequest(
+                    symbol_or_symbols=symbol, timeframe=unit_map[timeframe], start=s, end=e
+                )
                 bars = self.client.get_crypto_bars(req)
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             raise DataError(f"alpaca fetch failed for {symbol} {timeframe}: {exc}") from exc
         df = bars.df
         if df.empty:
@@ -258,7 +279,7 @@ class YFinanceSource:
             df.columns = df.columns.get_level_values(0)
         df = df.rename(columns=str.lower)[["open", "high", "low", "close", "volume"]]
         idx = pd.DatetimeIndex(df.index)
-        df.index = (idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC"))
+        df.index = idx.tz_localize("UTC") if idx.tz is None else idx.tz_convert("UTC")
         df.index.name = "ts"
         return attach_meta(df, symbol, self.market, timeframe)
 

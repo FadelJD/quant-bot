@@ -96,7 +96,9 @@ class BacktestConfig(_Strict):
     @model_validator(mode="after")
     def _check_dates(self) -> BacktestConfig:
         if self.end <= self.start:
-            raise ValueError(f"backtest.end ({self.end}) must be after backtest.start ({self.start})")
+            raise ValueError(
+                f"backtest.end ({self.end}) must be after backtest.start ({self.start})"
+            )
         return self
 
     @property
@@ -125,7 +127,9 @@ class RiskConfig(_Strict):
     stale_data_bars: int = 2
     stale_notify_after: int = 3
 
-    @field_validator("max_weight_per_symbol", "max_gross_exposure", "max_daily_loss", "max_drawdown")
+    @field_validator(
+        "max_weight_per_symbol", "max_gross_exposure", "max_daily_loss", "max_drawdown"
+    )
     @classmethod
     def _unit_interval(cls, v: float) -> float:
         if not 0 < v <= 1.0:

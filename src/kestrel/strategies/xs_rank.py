@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -20,11 +20,17 @@ from kestrel.strategies.base import BarContext, Strategy, StrategyParams, regist
 class XsRankParams(StrategyParams):
     """Parameters for :class:`XsRank`."""
 
-    horizon: int = Field(default=20, ge=1, le=120, description="Label horizon in bars (also the embargo)")
+    horizon: int = Field(
+        default=20, ge=1, le=120, description="Label horizon in bars (also the embargo)"
+    )
     retrain_every: int = Field(default=60, ge=5, description="Retrain cadence in bars")
-    rebalance_every: int = Field(default=5, ge=1, description="Rebalance cadence in bars (5 = weekly on daily bars)")
+    rebalance_every: int = Field(
+        default=5, ge=1, description="Rebalance cadence in bars (5 = weekly on daily bars)"
+    )
     top_k: int = Field(default=5, ge=1, description="Hold the top-k predicted names")
-    min_train_bars: int = Field(default=250, ge=50, description="Bars of history before the first model")
+    min_train_bars: int = Field(
+        default=250, ge=50, description="Bars of history before the first model"
+    )
     n_estimators: int = Field(default=200, ge=10, le=2000)
     learning_rate: float = Field(default=0.05, gt=0, le=1)
     num_leaves: int = Field(default=15, ge=2, le=255)
@@ -64,10 +70,12 @@ class XsRank(Strategy):
         try:
             import lightgbm  # noqa: F401
         except ImportError as exc:  # pragma: no cover - depends on the environment
-            raise ConfigError("strategy xs_rank needs the ml extra: pip install 'kestrel[ml]'") from exc
+            raise ConfigError(
+                "strategy xs_rank needs the ml extra: pip install 'kestrel[ml]'"
+            ) from exc
         self._model: Any | None = None
-        self._last_train_bar = -10**9
-        self._last_rebalance_bar = -10**9
+        self._last_train_bar = -(10**9)
+        self._last_rebalance_bar = -(10**9)
         self._current: dict[str, float] = {}
         self._fold = 0
         self.train_count = 0
@@ -183,7 +191,7 @@ class XsRank(Strategy):
 
     def load_state(self, s: dict[str, Any]) -> None:
         """Restore counters; the model is retrained on the next bar if missing."""
-        self._last_train_bar = int(s.get("last_train_bar", -10**9))
-        self._last_rebalance_bar = int(s.get("last_rebalance_bar", -10**9))
+        self._last_train_bar = int(s.get("last_train_bar", -(10**9)))
+        self._last_rebalance_bar = int(s.get("last_rebalance_bar", -(10**9)))
         self._current = {str(k): float(v) for k, v in dict(s.get("current", {})).items()}
         self._fold = int(s.get("fold", 0))

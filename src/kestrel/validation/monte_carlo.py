@@ -31,7 +31,12 @@ def monte_carlo_drawdown(
     pnl = np.asarray(trade_pnl, dtype=float)
     pnl = pnl[~np.isnan(pnl)]
     if len(pnl) < 2 or initial_equity <= 0:
-        return {"p05_max_drawdown": 0.0, "median_max_drawdown": 0.0, "probability_of_ruin": 0.0, "n_trades": int(len(pnl))}
+        return {
+            "p05_max_drawdown": 0.0,
+            "median_max_drawdown": 0.0,
+            "probability_of_ruin": 0.0,
+            "n_trades": len(pnl),
+        }
     rng = np.random.default_rng(seed)
     mdds = np.empty(n_resamples)
     for i in range(n_resamples):
@@ -43,5 +48,5 @@ def monte_carlo_drawdown(
         "p05_max_drawdown": float(np.percentile(mdds, 5)),
         "median_max_drawdown": float(np.median(mdds)),
         "probability_of_ruin": float((mdds <= -ruin_drawdown).mean()),
-        "n_trades": int(len(pnl)),
+        "n_trades": len(pnl),
     }

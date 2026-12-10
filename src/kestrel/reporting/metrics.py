@@ -94,22 +94,33 @@ def skew_kurt(returns: pd.Series | np.ndarray) -> tuple[float, float]:
 def trade_stats(trades: pd.DataFrame) -> dict[str, Any]:
     """Hit rate, average win and loss, profit factor over closing (sell) trades."""
     if trades.empty:
-        return {"n_trades": 0, "n_round_trips": 0, "hit_rate": 0.0, "avg_win": 0.0, "avg_loss": 0.0, "profit_factor": 0.0}
+        return {
+            "n_trades": 0,
+            "n_round_trips": 0,
+            "hit_rate": 0.0,
+            "avg_win": 0.0,
+            "avg_loss": 0.0,
+            "profit_factor": 0.0,
+        }
     sells = trades[trades["side"] == "sell"]
     pnl = sells["realised_pnl"].to_numpy(dtype=float) if len(sells) else np.empty(0)
     wins = pnl[pnl > 0]
     losses = pnl[pnl < 0]
     return {
-        "n_trades": int(len(trades)),
-        "n_round_trips": int(len(sells)),
+        "n_trades": len(trades),
+        "n_round_trips": len(sells),
         "hit_rate": float(len(wins) / len(pnl)) if len(pnl) else 0.0,
         "avg_win": float(wins.mean()) if len(wins) else 0.0,
         "avg_loss": float(losses.mean()) if len(losses) else 0.0,
-        "profit_factor": float(wins.sum() / abs(losses.sum())) if len(losses) and losses.sum() != 0 else (float("inf") if len(wins) else 0.0),
+        "profit_factor": float(wins.sum() / abs(losses.sum()))
+        if len(losses) and losses.sum() != 0
+        else (float("inf") if len(wins) else 0.0),
     }
 
 
-def performance_by_regime(returns: pd.Series, regimes: pd.DataFrame | None, per_year: float) -> dict[str, dict[str, float]]:
+def performance_by_regime(
+    returns: pd.Series, regimes: pd.DataFrame | None, per_year: float
+) -> dict[str, dict[str, float]]:
     """Sharpe and total return of the portfolio inside each regime label.
 
     Args:
@@ -167,7 +178,7 @@ def compute_metrics(
     mdd, mdd_dur = max_drawdown(equity)
     growth = cagr(equity, per_year)
     sk, ku = skew_kurt(r)
-    n_bars = int(len(equity))
+    n_bars = len(equity)
     years = max(n_bars / per_year, 1e-9)
     mean_eq = float(equity.mean()) if n_bars else initial_cash
     gross_pnl = float(equity.iloc[-1] - initial_cash + fees_paid + slippage_paid) if n_bars else 0.0
@@ -190,7 +201,9 @@ def compute_metrics(
         "skew": sk,
         "kurtosis": ku,
         **ts,
-        "turnover_annual": float((gross_buys + gross_sells) / 2.0 / mean_eq / years) if mean_eq > 0 else 0.0,
+        "turnover_annual": float((gross_buys + gross_sells) / 2.0 / mean_eq / years)
+        if mean_eq > 0
+        else 0.0,
         "exposure": exposure,
         "fees_paid": float(fees_paid),
         "slippage_paid": float(slippage_paid),

@@ -37,7 +37,10 @@ def ret_log(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
 
 
 @register(
-    "vol", n_params=1, lookback=lambda p: int(p[0]) + 1, description="Rolling annualised volatility of 1-bar log returns"
+    "vol",
+    n_params=1,
+    lookback=lambda p: int(p[0]) + 1,
+    description="Rolling annualised volatility of 1-bar log returns",
 )
 def vol(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Rolling standard deviation of 1-bar log returns, annualised by ``df.attrs['per_year']``."""
@@ -51,7 +54,9 @@ def vol(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
 # --------------------------------------------------------------------------- trend
 
 
-@register("sma", n_params=1, lookback=lambda p: int(p[0]), description="Simple moving average of close")
+@register(
+    "sma", n_params=1, lookback=lambda p: int(p[0]), description="Simple moving average of close"
+)
 def sma(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Simple moving average."""
     n = int(p[0])
@@ -59,7 +64,12 @@ def sma(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     return df
 
 
-@register("ema", n_params=1, lookback=lambda p: int(p[0]) * 3, description="Exponential moving average of close")
+@register(
+    "ema",
+    n_params=1,
+    lookback=lambda p: int(p[0]) * 3,
+    description="Exponential moving average of close",
+)
 def ema(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Exponential moving average with span ``n`` (adjust=False, so it is strictly causal)."""
     n = int(p[0])
@@ -88,7 +98,13 @@ def macd(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     return df
 
 
-@register("adx", n_params=1, lookback=lambda p: int(p[0]) * 3, defaults=(14,), description="Average directional index")
+@register(
+    "adx",
+    n_params=1,
+    lookback=lambda p: int(p[0]) * 3,
+    defaults=(14,),
+    description="Average directional index",
+)
 def adx(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Wilder's ADX using exponential smoothing with alpha = 1/n."""
     n = int(p[0])
@@ -97,7 +113,9 @@ def adx(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     down = -low.diff()
     plus_dm = pd.Series(np.where((up > down) & (up > 0), up, 0.0), index=df.index)
     minus_dm = pd.Series(np.where((down > up) & (down > 0), down, 0.0), index=df.index)
-    tr = pd.concat([high - low, (high - close.shift(1)).abs(), (low - close.shift(1)).abs()], axis=1).max(axis=1)
+    tr = pd.concat(
+        [high - low, (high - close.shift(1)).abs(), (low - close.shift(1)).abs()], axis=1
+    ).max(axis=1)
     atr = tr.ewm(alpha=1 / n, adjust=False, min_periods=n).mean()
     plus_di = 100 * plus_dm.ewm(alpha=1 / n, adjust=False, min_periods=n).mean() / atr
     minus_di = 100 * minus_dm.ewm(alpha=1 / n, adjust=False, min_periods=n).mean() / atr
@@ -128,7 +146,12 @@ def boll(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     return df
 
 
-@register("zscore", n_params=1, lookback=lambda p: int(p[0]), description="Z-score of close vs rolling mean")
+@register(
+    "zscore",
+    n_params=1,
+    lookback=lambda p: int(p[0]),
+    description="Z-score of close vs rolling mean",
+)
 def zscore(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """``(close - rolling mean) / rolling std`` (ddof=0)."""
     n = int(p[0])
@@ -138,7 +161,9 @@ def zscore(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     return df
 
 
-@register("rsi", n_params=1, lookback=lambda p: int(p[0]) * 3, defaults=(14,), description="Wilder RSI")
+@register(
+    "rsi", n_params=1, lookback=lambda p: int(p[0]) * 3, defaults=(14,), description="Wilder RSI"
+)
 def rsi(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Wilder RSI with exponential smoothing alpha = 1/n."""
     n = int(p[0])
@@ -157,7 +182,12 @@ def rsi(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
 # --------------------------------------------------------------------------- volume
 
 
-@register("volz", n_params=1, lookback=lambda p: int(p[0]), description="Z-score of volume vs rolling window")
+@register(
+    "volz",
+    n_params=1,
+    lookback=lambda p: int(p[0]),
+    description="Z-score of volume vs rolling window",
+)
 def volz(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     """Volume z-score."""
     n = int(p[0])
@@ -191,7 +221,9 @@ def vol_regime(df: pd.DataFrame, p: tuple[float, ...]) -> pd.DataFrame:
     r = np.log(df["close"] / df["close"].shift(1))
     v = r.rolling(n, min_periods=n).std(ddof=1) * np.sqrt(per_year)
     rank = v.rolling(m, min_periods=max(10, m // 4)).rank(pct=True)
-    tercile = pd.Series(np.select([rank < 1 / 3, rank < 2 / 3], [0.0, 1.0], default=2.0), index=df.index)
+    tercile = pd.Series(
+        np.select([rank < 1 / 3, rank < 2 / 3], [0.0, 1.0], default=2.0), index=df.index
+    )
     df[_name("vol_regime", p)] = tercile.where(rank.notna(), np.nan)
     return df
 

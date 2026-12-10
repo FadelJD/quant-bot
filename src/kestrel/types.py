@@ -46,5 +46,9 @@ class OrderIntent:
 def default_meta(symbol: str, market: str) -> MarketMeta:
     """Conservative default metadata when an adapter has not supplied any."""
     if market == "equities":
-        return MarketMeta(symbol=symbol, min_notional=1.0, lot_step=1e-6, tick_size=0.01, taker_fee=0.0)
-    return MarketMeta(symbol=symbol, min_notional=10.0, lot_step=1e-5, tick_size=0.01, taker_fee=0.001)
+        return MarketMeta(
+            symbol=symbol, min_notional=1.0, lot_step=1e-6, tick_size=0.01, taker_fee=0.0
+        )
+    return MarketMeta(
+        symbol=symbol, min_notional=10.0, lot_step=1e-5, tick_size=0.01, taker_fee=0.001
+    )

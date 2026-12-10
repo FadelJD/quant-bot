@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, ClassVar
+from typing import Any
 
 from pydantic import Field
 
@@ -19,7 +19,9 @@ class BollRevertParams(StrategyParams):
     max_hold_bars: int = Field(default=10, ge=1, le=200, description="Time-based exit")
     max_positions: int = Field(default=5, ge=1)
     weight_per_position: float = Field(default=0.2, gt=0, le=1)
-    disable_in_high_vol: bool = Field(default=True, description="Skip entries when vol regime is high")
+    disable_in_high_vol: bool = Field(
+        default=True, description="Skip entries when vol regime is high"
+    )
     vol_regime_window: int = Field(default=20, ge=5)
     vol_regime_lookback: int = Field(default=250, ge=20)
 
@@ -37,7 +39,9 @@ class BollRevert(Strategy):
     params: BollRevertParams
     _held: dict[str, int]
 
-    def __init__(self, params: BollRevertParams, *, timeframe: str = "1d", universe: str = "") -> None:
+    def __init__(
+        self, params: BollRevertParams, *, timeframe: str = "1d", universe: str = ""
+    ) -> None:
         """Create the strategy with an empty holding book."""
         super().__init__(params, timeframe=timeframe, universe=universe)
         self._held = {}

@@ -30,7 +30,7 @@ def redact(value: str) -> str:
 def redact_processor(
     _logger: Any, _method: str, event_dict: MutableMapping[str, Any]
 ) -> MutableMapping[str, Any]:
-    """structlog processor that masks secret-looking keys and values in every event."""
+    """Structlog processor that masks secret-looking keys and values in every event."""
     for key in list(event_dict):
         val = event_dict[key]
         if _REDACT_KEYS.search(key):
