@@ -19,3 +19,18 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02f | 02g `logsetup.py` | Redact Telegram tokens inside httpx request URLs | declined: already done on develop by 02g (`_TELEGRAM_RE`; verified a fake `bot<token>` URL is masked) |
 | 02f | 03b | Start the bot with `build_bot(...).start()` only in `kestrel run`; give it its own `StateStore` connection (commands run on the notifier thread); the halt callback only sets the flag | passed to 03b |
 | 02f | 04b | Optional smoke step running `scripts/checks/02f.py --fast` | passed to 04b |
+| 02e | 01→04b `scripts/smoke.py`, `docs/CONTRACTS.md` | Flip smoke step `safety-adapters` to required (tested replacement step in `docs/handoff/02e.md`, also covers the CCXT adapter) | open (apply after #4) |
+| 02e | 04a `_templates/paper_crypto.yaml`; 01 `_templates/env.example` | Remove OKX mentions (OKX dropped from the sandbox allowlist, B04), then `scripts/sync_templates.py` | env.example: open (apply after #4); paper_crypto.yaml: passed to 04a |
+| 02e | 04a `cli.py` | `run` uses `build_adapter` and `BarPriceFeed` (D25) | passed to 04a |
+| 02e | 03b | Match stored orders with `client_order_id_matches` (Binance and Bybit ids shortened to 36 chars); quantities via `to_decimal` (D22 runner half); reconcile only universe symbols | passed to 03b |
+| 02e | 01 `errors.py` | `raise_if_region_blocked` can crash on an alpaca-py error with a non-JSON body; make it tolerant | open (orchestrator) |
+| 02e | 04c | Docs: OKX not supported; testnet balance refills as owner check | passed to 04c |
+| 02d | 01 `types.py` | `MarketMeta.round_qty` needs a relative tolerance (drops a whole lot one float step below the grid) | open (orchestrator, after 02c and 02d merge; re-run checks 02c, 02d) |
+| 02d | 04a `cli.py` | `--enforce-halts` sets `risk.backtest_halts` | passed to 04a |
+| 02d | 01→04b `docs/CONTRACTS.md` | Risk-layer entry (Breach, state, LimitReport) for wave 3 | open (orchestrator, after #02d merge) |
+| 02d | 03b | Wiring notes in `docs/handoff/02d.md` | passed to 03b |
+| 02c | 01 `types.py` | Same `round_qty` float edge (`round_qty(500.0)` gives 499.99999); fix in `docs/handoff/02c.md` | open (same as 02d's) |
+| 02c | 01→04b `docs/CONTRACTS.md` | Backtest block: `round_trips`, `banners`, `to_json/save/load`, `Backtester.run(start,end)`, `prepare()`, `bars_required()`, `profit_factor` None | open (orchestrator, after 02c merge) |
+| 02c | 03c | `profit_factor` None shown as "n/a"; show result banners; add `n_round_trips` and `avg_bars_held` | passed to 03c |
+| 02c | 03a | Monte Carlo on round-trip PnL; validation uses windowed `run(start, end)` | passed to 03a |
+| 02c | 03d | Batched `predict` across symbols; document xs_rank's second seed | passed to 03d |

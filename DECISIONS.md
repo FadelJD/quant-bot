@@ -37,3 +37,7 @@ anything new (the safer option is always taken). Newest entries go at the bottom
 - 2026-12-10 · 01 · pre-commit hooks run through `uv run`, so pre-commit and CI share tool versions.
 - 2026-12-10 · 01 · `StateReader` is frozen in `kestrel.notify.telegram` (not `live.state`) so `notify/` never imports `live/`.
 - 2026-12-10 · 01 · `Secrets()` no longer reads `.env` implicitly; `Secrets.load(env_file)` does (tests stay hermetic).
+- 2026-12-10 · 02d · PARKED plan line "trade count falls by an order of magnitude": at the owner's band 0.02 (B08) the quickstart drops 3 617 to 554 trades (6.5x). Three attempts logged in `docs/handoff/02d.md`; ~335 trades are forced by the strategy itself. 10x needs a band of about 0.06, which is an owner decision. D02's root cause (re-trading weight drift) is closed by checks `band-mechanism` and `band-quickstart` (asserts at least 5x).
+- 2026-12-10 · 02e · OKX dropped from the sandbox allowlist (B04): ccxt's OKX demo mode keeps the live host and only adds a header, which can never meet spec section 12's testnet-URL rule. CCXT gate is now a hard-coded per-exchange allowlist of sandbox hosts.
+- 2026-12-10 · 02c · `profit_factor` is None (not inf) with no losing round trips, so `metrics.json` stays valid JSON.
+- 2026-12-10 · orchestration · The machine restarted once during wave 2; lanes resumed by message with no work lost.
