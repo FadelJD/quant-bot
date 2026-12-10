@@ -81,6 +81,8 @@ exercised with `SimClock` and `MockAdapter` only.
 
 ## Done when
 
+- `scripts/checks/03b.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - A 7-day rehearsal for `sma_cross` and `boll_revert` completes from a scratch script with zero
   unhandled exceptions and every local order matching the mock broker's record.
 - Killing the rehearsal mid-cycle (hook) and restarting produces consistent state and no replay.

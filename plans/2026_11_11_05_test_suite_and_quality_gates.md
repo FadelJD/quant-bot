@@ -15,8 +15,12 @@ earlier would have been rewritten three times.
 
 ## Owns
 
-`tests/`. Source fixes are allowed in any package **only** to correct a defect a test exposes;
-each such fix is listed in the handoff note with the test that found it.
+`tests/`. Test writing may be split by package across agents, but **source fixes go through the
+orchestrator one at a time (brief)**: a test agent that finds a defect writes the failing test and
+a fix request (file, change, why); the orchestrator applies fixes to `src/` serially. Each fix is
+listed in the handoff note with the test that exposed it. Tests assert what the spec says, not what
+the code happens to do; never skip, xfail, delete or weaken a test, lower a threshold, or exclude
+logic from coverage to get green (brief).
 
 ## Shared setup (one agent, first, half a day)
 
@@ -78,16 +82,19 @@ under 60 s with `pytest-benchmark`. Wheel install smoke.
    with a one-line reason.
 2. `filterwarnings = error` for kestrel's own warnings and pandas `FutureWarning`.
 3. `pytest -n auto` must pass with random ordering (`pytest-randomly`) to expose shared state.
-4. Mutation spot-check (optional, time-boxed to one hour): run `mutmut` on `backtest/fills.py`
-   and `risk/limits.py`; record the surviving mutants as follow-ups.
+4. No mutation testing in this run (brief decision B11: skip `mutmut`).
 5. The contract suite is documented for the owner, never run by the agent.
 
 ## Done when
 
+- `scripts/checks/05.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - `pytest -m "unit or integration"` is green on all four CI cells with both coverage gates on.
 - The unit set runs under 10 s and the integration set under 2 minutes on CI.
 - The three named validation tests and the 5-bar scenario exist and pass.
 - Every source fix made here is listed with the test that exposed it.
+- The defect register (D01 to D27) maps each closed defect to the named test that would fail if it
+  came back; the rest are deferred with a reason (brief).
 
 ## Out of scope
 

@@ -1,4 +1,8 @@
-# 06 · Release 0.1.0 and owner handover
+# 06 · Release-ready 0.1.0 and owner handover
+
+> **Brief override.** No tag, no GitHub release, no package publish, no merge into `main`. This
+> plan stops at release-ready: CHANGELOG, version, wheel built and install-tested, and the final PR
+> from `develop` into `main` open with green checks, left for the owner.
 
 Created 2026-11-11 · Wave 6 · Serial, one agent · Needs wave 5 green · Spec section 18 (milestone 14)
 
@@ -29,9 +33,9 @@ entries), `PROGRESS.txt` (delete or replace with a pointer), the release tag.
    Repeat on Windows through the CI job.
 6. **Performance record.** The spec workload timing and the validation timing, final numbers in
    `BUILD_LOG.md`.
-7. **Merge and tag.** PR `develop` → `main`; after green CI, tag `v0.1.0` on `main`; the release
-   workflow attaches the wheel and sdist. Requires the owner's go-ahead to merge to `main` if
-   branch protection is on; otherwise record that the tag was created by the agent.
+7. **Final PR (brief).** Open one PR from `develop` into `main` and leave it open. It must be the
+   only open PR. Its checks (four matrix jobs, benchmark, Docker build) must be green. No merge, no
+   tag, no release.
 8. **Final `OWNER_TODO.md`.** Exactly what the owner must do to start a paper run, in order:
    1. Create the paper account (Alpaca) or the testnet key (Binance or Bybit).
    2. Set the environment variables (names listed, never values).
@@ -47,7 +51,9 @@ entries), `PROGRESS.txt` (delete or replace with a pointer), the release tag.
 
 ## Done when
 
-- `v0.1.0` is tagged on `main` with a GitHub release carrying the wheel.
+- `scripts/checks/06.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
+- The final PR from `develop` into `main` is open, green, and the only open PR (brief).
 - The wheel installs with `pipx` and the quickstart passes in an empty folder on both OSes.
 - `OWNER_TODO.md` is complete, dated, and contains nothing the agent could have done itself.
 - The four spec success criteria are each marked met, or not met with the reason (the 7-day real

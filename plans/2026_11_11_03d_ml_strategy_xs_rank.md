@@ -50,6 +50,8 @@ The class exists with training, cadence and persistence. It has never been const
 
 ## Done when
 
+- `scripts/checks/03d.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - A backtest of `xs_rank` on the fixtures completes in under 30 s from a scratch script.
 - The embargo arithmetic is verified by a constructed case and written in the docstring.
 - The core install without `[ml]` still passes the smoke gate.

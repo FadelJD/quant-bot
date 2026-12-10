@@ -9,7 +9,9 @@ first. Plus a stable `metrics.json` and a report that can be regenerated from di
 
 ## Owns
 
-`src/kestrel/reporting/html.py`, `reporting/export.py`, `reporting/templates/`.
+`src/kestrel/reporting/html.py`, `reporting/export.py`, `reporting/templates/`, and
+`reporting/__init__.py` after 02c's merge (brief). Renders the validation panels against the
+frozen shape in `docs/CONTRACTS.md` and the example JSON, not against 03a's work in progress.
 
 ## Current state
 
@@ -60,6 +62,8 @@ the `report` command cannot regenerate (D09), and output is not byte-stable (D24
 
 ## Done when
 
+- `scripts/checks/03c.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - Report for the spec workload is under 2 MB, opens with the network disabled, and renders at
   375 px (screenshots committed).
 - Two renders are byte-identical.

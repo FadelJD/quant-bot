@@ -48,6 +48,8 @@ Alerts reach the owner's phone, the bot answers read-only questions and two stat
 
 ## Done when
 
+- `scripts/checks/02f.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - A scratch script drives every command through `CommandHandlers` with the recording transport.
 - An unknown chat id gets no reply.
 - With no token, `build_notifier` returns a notifier whose `send` is a no-op and nothing raises.

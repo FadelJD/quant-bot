@@ -1,6 +1,6 @@
 # 04b · Packaging, deployment and CI
 
-Created 2026-11-11 · Wave 4 · Parallel with 04a, 04c · Needs wave 3 · Spec sections 5, 13, 17
+Created 2026-11-11 · Wave 4 · **Starts after 04a merges; parallel with 04c (brief)** · Needs wave 3 and 04a · Spec sections 5, 13, 17
 
 ## Goal
 
@@ -10,7 +10,8 @@ tree is healthy on Windows and Ubuntu.
 ## Owns
 
 `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`, `.github/`, `Dockerfile`,
-`docker-compose.yml`, `deploy/` (new), `scripts/smoke.py`.
+`docker-compose.yml`, `deploy/` (new), `scripts/smoke.py`, `scripts/rehearse_check.py`. Single
+owner of `ci.yml` and `smoke.py` from wave 4 (brief): 04c requests CI changes through its PR.
 
 ## Current state
 
@@ -32,7 +33,8 @@ Dockerfile, no compose file, no supervision files (D15).
      (enabled when wave 5 lands), wheel build and install check.
    - Benchmark job on Ubuntu only, 60 s target.
    - Cache `uv`. Concurrency group cancels superseded runs. Least-privilege `permissions`.
-   - Triggers: pushes to `main`, `develop`, `feat/**`, and PRs to `main` and `develop`.
+   - Triggers (brief): PRs into `develop` and `main` only, plus `workflow_dispatch`; a new push
+     cancels the in-progress run. Keep CI lean; lanes prove their work locally.
 4. **Pre-commit.** Mirrors CI lint steps; `detect-secrets` with the committed baseline; large-file
    and private-key hooks. Document the one-line install for PowerShell and bash.
 5. **Docker.** Multi-stage `Dockerfile` on `python:3.12-slim`, non-root user, `uv` for install,
@@ -47,15 +49,16 @@ Dockerfile, no compose file, no supervision files (D15).
 7. **Log and state housekeeping.** A `kestrel maintenance` entry is not needed; document
    retention (logs 30 days by the handler, state backups by `kestrel state export` from cron or
    Task Scheduler) and ship the two example schedule snippets.
-8. **Release mechanics (used by plan 06).** A `release.yml` workflow triggered by a tag on
-   `main`: build, attach the wheel and sdist to a GitHub release. No PyPI publish in v1 (owner
-   decision recorded).
+8. **Release mechanics.** No tag, no release, no package publish in this run (brief). Do not add
+   a workflow that publishes. Document the manual release steps for the owner in the handoff note.
 9. **Repository hygiene.** `CODEOWNERS` not needed; add a PR template with the checklist from
    plan 00 section 4, and `SECURITY.md` stating paper-only and how to report an issue.
 10. **Smoke gate, final form.** All steps `required`, under 90 s, same command on both OSes.
 
 ## Done when
 
+- `scripts/checks/04b.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - CI is green on all four matrix cells with every step except pytest's coverage gate enforced.
 - `pipx install` of the built wheel reaches a passing quickstart in an empty folder.
 - `docker build` succeeds in CI; the image runs `kestrel doctor` and `kestrel run --rehearse 1d`.

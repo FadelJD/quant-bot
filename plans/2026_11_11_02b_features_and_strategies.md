@@ -62,6 +62,8 @@ Registry, 14 indicator families, cross-sectional ranks, a builder with an in-mem
 
 ## Done when
 
+- `scripts/checks/02b.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - Every feature family has a formula docstring with a worked 10-row example.
 - `assert_causal` passes for every family when run from a scratch script.
 - Both strategies run on the fixtures through the smoke gate and their `state()` round-trips.

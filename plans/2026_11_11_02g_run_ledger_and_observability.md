@@ -53,6 +53,8 @@ No ledger exists. The `RunLedger` protocol name is fixed by plan 01.
 
 ## Done when
 
+- `scripts/checks/02g.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - A scratch script logs an event containing a fake token and a `SecretStr`; neither appears in the
   console or the file.
 - Log files appear with the spec's name and rotate when the clock crosses midnight (simulated).

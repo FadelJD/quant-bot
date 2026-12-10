@@ -1,6 +1,9 @@
 # 00 · Master index and execution order
 
-Created 2026-11-11 · Read this first · Not an executable lane
+Created 2026-11-11 · Amended 2026-12-10 per `docs/BRIEF.md` · Read this first · Not an executable lane
+
+> **Precedence.** `docs/BRIEF.md` wins over these plans. `docs/SPEC.md` wins over the brief and the
+> plans. Amendments from the brief are marked "(brief)".
 
 This folder turns the untested kestrel skeleton into the finished 0.1.0 described in the build
 spec. Plans run in **waves**. Waves are sequential. Lanes inside a wave run **in parallel**, one
@@ -38,7 +41,9 @@ Wave 3  (5 agents, parallel) 03a validation_layer      03d ml_strategy_xs_rank
                              03b live_loop_and_state_store   03e optional_integrations
                              03c html_report_and_exports
                               |
-Wave 4  (3 agents, parallel) 04a cli_and_composition_root
+Wave 4  (04a first, then 2 agents in parallel)   (brief)
+                             04a cli_and_composition_root
+                              |
                              04b packaging_deployment_and_ci
                              04c documentation_set
                               |
@@ -48,32 +53,39 @@ Wave 6  (1 agent, serial)    06  release_and_owner_handover
 ```
 
 Dependencies that cross lanes inside a wave do not exist by construction: a wave-N lane only
-consumes wave-(N-1) output plus the frozen contracts from plan 01.
+consumes wave-(N-1) output plus the frozen contracts from plan 01. Wave 4 is the exception: 04b
+and 04c start only after 04a has merged (brief).
 
 ## 3. File ownership matrix
 
-A lane edits only what it owns. Everything else is read-only for that lane.
+**One owner per file (brief).** A lane edits only what it owns. Everything else is read-only for
+that lane. A lane that needs a change in a file it does not own writes the change as a request in
+its PR description (exact file, exact diff or instruction, and why). The orchestrator applies the
+request on `develop` after the owner's merge. This covers `scripts/smoke.py` (04b owns, 04a
+requests) and `.github/workflows/ci.yml` (04b owns, 04c requests).
 
 | Path | Owner |
 | --- | --- |
-| `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`, `.secrets.baseline`, `.gitignore`, `scripts/smoke.py`, `docs/CONTRACTS.md`, `docs/SPEC.md` | 01, then 04b |
+| `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`, `.secrets.baseline`, `.gitignore`, `.python-version`, `scripts/smoke.py`, `scripts/rehearse_check.py`, `.github/workflows/ci.yml`, `docs/CONTRACTS.md` | 01, then 04b (04a and 04c request changes, brief) |
+| `docs/SPEC.md`, `docs/BRIEF.md`, `docs/PREFLIGHT.md`, `STATUS.md`, `DECISIONS.md` | Orchestrator only |
 | `src/kestrel/{types,errors,clock,config}.py` and every `Protocol` | 01 (frozen after wave 1, see section 5) |
 | `src/kestrel/data/`, `scripts/*fixtures*.py`, `_templates/universes/`, `tests/fixtures/` data files | 02a |
 | `src/kestrel/features/`, `strategies/{__init__,base,sma_cross,boll_revert}.py`, `_templates/strategy_template.py` | 02b |
-| `src/kestrel/backtest/`, `reporting/metrics.py`, `scripts/bench_backtest.py` | 02c |
+| `src/kestrel/backtest/`, `reporting/metrics.py`, `reporting/__init__.py` (brief), `scripts/bench_backtest.py` | 02c |
 | `src/kestrel/risk/` | 02d |
 | `src/kestrel/execution/`, `scripts/contract_check.py` | 02e |
 | `src/kestrel/notify/` | 02f |
 | `src/kestrel/{logsetup,ledger}.py` | 02g |
 | `src/kestrel/validation/` (signature of `purged_kfold` stays frozen in wave 3) | 03a |
 | `src/kestrel/live/` | 03b |
-| `src/kestrel/reporting/{html,export}.py`, `reporting/templates/`, `docs/img/report_*.png` | 03c |
+| `src/kestrel/reporting/{html,export}.py`, `reporting/__init__.py` after 02c (brief), `reporting/templates/`, `docs/img/report_*.png` | 03c |
 | `src/kestrel/strategies/xs_rank.py` | 03d |
 | `src/kestrel/integrations/` | 03e |
 | `src/kestrel/{cli,wiring}.py`, `_templates/*.yaml` (run configs) | 04a |
-| `Dockerfile`, `docker-compose.yml`, `deploy/`, `.github/` | 04b |
+| `Dockerfile`, `docker-compose.yml`, `deploy/`, `.github/` (01 edits `ci.yml` in wave 1) | 04b |
 | `README.md`, `docs/*.md` (except CONTRACTS, SPEC, handoff), `docs/img/` | 04c |
 | `tests/` | 05 |
+| `scripts/checks/<plan>.py` | the plan named in the file (brief) |
 | `CHANGELOG.md`, version bump, tag | 06 |
 
 ## 4. Rules every lane follows
@@ -81,8 +93,11 @@ A lane edits only what it owns. Everything else is read-only for that lane.
 1. **Spec section 1 still governs.** Paper and sandbox only. No secrets, no real keys, no live
    loop, no Telegram against a real token. Blocked or owner-level decision: record it and take the
    most conservative option.
-2. **Branching.** `develop` is created in plan 01. Each lane works on `feat/<plan_id>` (for
-   example `feat/02c_backtest_engine`) and opens a PR to `develop`. `main` is release-only.
+2. **Branching.** `main` and `develop` are created by the orchestrator before plan 01 (brief).
+   Each lane works on `feat/<plan_id>` from `origin/develop` (for example
+   `feat/02c_backtest_engine`), pushes after every commit, and the orchestrator opens the PR to
+   `develop` and merges it. `main` is never pushed to; the final PR from `develop` into `main` is
+   left open for the owner.
 3. **No shared append-only files during a wave.** Do not edit `docs/BUILD_LOG.md`,
    `docs/OWNER_TODO.md` or `PROGRESS.txt` in a lane. Write `docs/handoff/<plan_id>.md` instead
    (template in section 7). The wave gate merges them. This removes the classic parallel conflict.
@@ -98,6 +113,18 @@ A lane edits only what it owns. Everything else is read-only for that lane.
    `if __name__ == "__main__"` demo or extend `scripts/smoke.py` through a handoff request, nothing
    more. This is the owner's instruction.
 8. **Conventional commits**, one logical change each.
+9. **Check script (brief).** Every lane commits its "Done when" checks as
+   `scripts/checks/<plan_id>.py` (for example `scripts/checks/02c.py`): standard library plus
+   kestrel, no network, exits non-zero on any failure, prints one line per check. The orchestrator
+   re-runs it on `develop` after the merge and does not take the lane's word for it.
+10. **Provider facts (brief).** Verify from installed SDK source (`.venv/.../ccxt/`,
+    `.venv/.../alpaca/`) and GitHub only. Never retry a blocked host. Anything not confirmable that
+    way is listed in the handoff note as an owner check.
+11. **Three attempts (brief).** An item that fails three logged attempts is parked: write what
+    fails and why in the handoff note and the PR, and carry on with everything else.
+12. **Paper only (brief).** Never loosen the paper-only endpoint allowlist or the run gate, never
+    add a live endpoint. If something seems to need that, park it.
+13. **No keys (brief).** Never ask for, read, or print a secret.
 
 ## 5. Contract freeze and how to change a frozen file
 
@@ -111,15 +138,36 @@ Plan 01 publishes `docs/CONTRACTS.md` with the exact signatures of: `MarketMeta`
 - **Breaking change**: not allowed inside a wave. Record a request in the handoff note; the wave
   gate decides and applies it between waves.
 
-## 6. Wave gate (run by one agent after every wave)
+## 6. Merge and wave gate (orchestrator only, brief)
 
-1. Merge the wave's PRs into `develop` (any order).
-2. Apply dependency requests, `uv lock`, apply accepted contract change requests.
-3. Run the smoke gate and the four static checks on the whole tree.
-4. Append each `docs/handoff/<plan_id>.md` summary line to `docs/BUILD_LOG.md`; move "Owner
-   decisions" entries into `docs/OWNER_TODO.md`; refresh `PROGRESS.txt`.
-5. Flip the next wave's smoke steps from `pending` to `required` (see plan 01).
-6. Tag `wave-N-done`.
+Per PR, one at a time:
+1. The lane's own packages are clean under `ruff check`, `ruff format --check`,
+   `mypy --strict` (on the lane's files) and `lint-imports`.
+2. Merge the PR into `develop`.
+3. On `develop`: `uv run python scripts/smoke.py` (until it exists, the commands in
+   `docs/PREFLIGHT.md` answer 7) plus the 7-day paper rehearsal `scripts/rehearse_check.py`.
+4. Re-run `scripts/checks/<plan_id>.py` on `develop`.
+5. A red `develop` is fixed before anything else merges.
+6. Apply requests for files the lane did not own, dependency requests (`uv lock`), and accepted
+   contract change requests.
+
+After the last PR of a wave:
+1. Append each `docs/handoff/<plan_id>.md` summary line to `docs/BUILD_LOG.md`; move "Owner
+   decisions" entries into `docs/OWNER_TODO.md`; update `STATUS.md`.
+2. Flip the next wave's smoke steps from `pending` to `required`.
+3. Fast-forward `claude/new-session-u3eief` to `develop`. No tags (brief).
+
+### Staged gates (brief; plan 01 writes the schedule into `docs/CONTRACTS.md`)
+
+| From | Gate |
+| --- | --- |
+| Plan 01 | Lock file, secrets scan, formatting (`ruff format --check`), import check, smoke |
+| Each lane merge | The lane's own packages clean under ruff, `mypy --strict`, `lint-imports` |
+| Plan 05 | pytest, 85% coverage overall, 100% on `backtest/`, `risk/`, `validation/` |
+
+A gate that has been switched on is never switched off. CI runs only on PRs into `develop` and
+`main`, and a new push cancels the in-progress run. If Actions stops running, gate on the local
+checks and record Windows and Docker as NOT RUN.
 
 ## 7. Handoff note template (`docs/handoff/<plan_id>.md`)
 
@@ -167,6 +215,11 @@ Close it there and cite the id in the handoff note.
 | D23 | Cache rewrites the whole file on every append; `empty_ohlcv` ignores its arguments | 02a |
 | D24 | Reports are not byte-identical across runs (`generated_at` inside validation and HTML) | 03a, 03c |
 | D25 | Mock paper run in `cli.run` builds a price feed that refetches bars on every quote | 04a |
+| D26 | Log lines go to stdout, so `--json` output is not valid JSON (brief) | 04a |
+| D27 | CI fails at its first step because `setup-uv` caching needs a committed `uv.lock` (brief) | 01 |
+
+A defect is **closed** only when a named test or check would fail if it came back. Otherwise it is
+**deferred**, with the reason (brief).
 
 ## 9. Additions beyond the spec (all ten confirmed by the owner on 2026-11-11)
 

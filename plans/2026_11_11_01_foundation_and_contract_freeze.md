@@ -10,7 +10,8 @@ this plan adds features. It removes every reason a later lane would need to touc
 ## Owns
 
 `pyproject.toml`, `uv.lock`, `.pre-commit-config.yaml`, `.secrets.baseline`, `.gitignore`,
-`scripts/smoke.py`, `docs/CONTRACTS.md`, `docs/SPEC.md`, `docs/handoff/`,
+`.python-version`, `scripts/smoke.py`, `scripts/rehearse_check.py`, `scripts/checks/01.py`,
+`.github/workflows/ci.yml` (wave 1 only), `docs/CONTRACTS.md`, `docs/handoff/`,
 `src/kestrel/{__init__,types,errors,clock,config}.py`, package data folder `src/kestrel/_templates/`.
 For this wave only: formatting-only edits across all of `src/`.
 
@@ -20,11 +21,12 @@ D08, D14, D15, D16 in the register. `uv.lock` has never been committed.
 
 ## Work items
 
-1. **Branches.** Create `develop` from `claude/new-session-u3eief` and push it. All later lanes
-   branch from `develop`.
+1. **Branches (brief).** `main` and `develop` already exist, created by the orchestrator. Work on
+   `feat/01_foundation` from `origin/develop`; push after every commit.
 2. **Spec in the repo.** `docs/SPEC.md` was committed with these plans. Confirm it is intact and
    fix the README pointer to it.
-3. **Lock and pin.** Commit `uv.lock`. Confirm `uv sync --all-extras` on Python 3.11 and 3.12.
+3. **Lock and pin (D27).** Commit `uv.lock` and a `.python-version` of `3.12`. Confirm
+   `uv sync --all-extras --frozen` on Python 3.11 and 3.12.
    Confirm the core installs without `[ml]` (`uv sync` then `import kestrel.cli`).
 4. **Mechanical cleanup (D14).** `ruff format .`, `ruff check --fix`, then hand-fix the rest.
    Decide line length once: keep 100 and wrap, do not raise the limit. For typer's `B008`, add a
@@ -59,6 +61,12 @@ D08, D14, D15, D16 in the register. `uv.lock` has never been committed.
     - `kestrel.ledger.RunLedger` protocol: `record_run(kind, strategy, params, config_fingerprint,
       metrics) -> str`, `trials_for(strategy) -> int`, `provenance() -> dict`.
     - `kestrel.live.state.StateReader` (already used by Telegram): confirm and document.
+    - **Validation-result data shape (brief).** Freeze the JSON shape of `ValidationReport` in
+      CONTRACTS, including the fields for the additions 03a builds in wave 3: `trials`
+      (`n_trials`, `source`), `cost_stress`, `lookahead_audit`, `memorisation`, and every existing
+      check. Give each field its type and one example value, so 03c renders panels while 03a is
+      still building. Ship a `validation/schema.py` with a `TypedDict` (or dataclass) for it and a
+      fixture JSON `src/kestrel/_templates/examples/validation_example.json` matching it.
     - Cross-lane call signatures inside wave 3, fixed here so parallel lanes can call each other
       blind: `reporting.html.render_live_report(store, run_id, out_path, display_tz)`,
       `validation.latest_verdict(strategy, market, reports_dir, config_fingerprint)`,
@@ -78,19 +86,34 @@ D08, D14, D15, D16 in the register. `uv.lock` has never been committed.
 12. **Task shortcuts, cross-platform.** No Makefile (Windows is first-class). Document the five
     commands in `docs/CONTRACTS.md` under "Developer loop": sync, format, lint, type, smoke. Each
     shown for PowerShell and bash (they are identical with `uv run`).
-13. **CI skeleton only.** Make `.github/workflows/ci.yml` run sync, lint, format check, mypy,
-    import-linter, secrets scan and the smoke gate on the Ubuntu and Windows matrix. Leave the
-    pytest step in place but allow "no tests collected" until wave 5 (04b finalises CI).
+13. **CI, staged (brief).** Edit `.github/workflows/ci.yml` (01 may; 04b owns it from wave 4):
+    - Triggers: `pull_request` into `develop` and `main` only, plus `workflow_dispatch`.
+      Concurrency group per ref with `cancel-in-progress: true`.
+    - Enforced now: `uv sync --all-extras --frozen`, secrets scan, `ruff format --check`, the import
+      check, the smoke gate, on the Ubuntu and Windows matrix.
+    - Present but not blocking yet (`continue-on-error: true`, with a comment naming the plan that
+      switches it on): `ruff check`, `mypy --strict`, `lint-imports`, pytest with coverage,
+      benchmark, Docker build.
+    - Write the gate schedule into `docs/CONTRACTS.md` ("Staged gates"): which gate turns on in
+      which plan. A gate once on is never turned off.
+    - Commit `scripts/rehearse_check.py`: a 7-day `SimClock` + `MockAdapter` paper rehearsal on
+      synthetic data for `sma_cross` and `boll_revert` that exits non-zero on an unhandled
+      exception or on broker and local positions differing. The smoke gate calls it as a
+      `required` step.
+    - Before any lane branches: the repo-wide `ruff format .` and the safe `ruff check --fix`
+      (no `--unsafe-fixes`) are committed in this plan.
 14. **Handoff folder.** Create `docs/handoff/` with the template from plan 00 and this plan's note.
 
 ## Done when
 
 - `ruff check .`, `ruff format --check .`, `mypy --strict`, `lint-imports` all exit 0.
-- `uv run python scripts/smoke.py` passes every `required` step on Ubuntu; CI is green on both OSes.
+- `uv run python scripts/smoke.py` passes every `required` step on Ubuntu; the enforced CI steps
+  are green on both OSes on the PR into `develop`.
+- `scripts/checks/01.py` committed and passing.
 - A wheel built with `uv build`, installed in a fresh venv, runs `kestrel init` in an empty folder
   and produces `configs/` and `.env`.
 - `docs/CONTRACTS.md` and `docs/SPEC.md` exist; `develop` is pushed.
-- D08, D14, D15 (lock and baseline part), D16 closed.
+- D08, D14, D15 (lock and baseline part), D16, D27 closed.
 
 ## Out of scope
 

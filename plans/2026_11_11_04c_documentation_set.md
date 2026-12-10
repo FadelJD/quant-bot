@@ -1,6 +1,6 @@
 # 04c · Documentation set
 
-Created 2026-11-11 · Wave 4 · Parallel with 04a, 04b · Needs wave 3 handoff notes · Spec sections 3, 19, 20
+Created 2026-11-11 · Wave 4 · **Starts after 04a merges; parallel with 04b (brief)** · Needs wave 3 handoff notes and 04a · Spec sections 3, 19, 20
 
 ## Goal
 
@@ -32,8 +32,8 @@ actually running it. No financial advice.
    marked for his edit.
 2. **Quickstart proof.** Run every README block in a fresh clone inside a clean directory on
    Linux; for PowerShell, run under `pwsh` if available in the container, otherwise record that
-   the Windows CI job covers it (add a CI step in coordination with 04b that executes the
-   quickstart block on `windows-latest`).
+   the Windows CI job covers it. Do not edit `ci.yml` (04b owns it): write the CI step that runs
+   the quickstart block on `windows-latest` as a request in the PR description (brief).
 3. **ARCHITECTURE.md.** The pipeline and the four side services, the import rules and why, the
    contract list (link to CONTRACTS), the loop order of a backtest bar and a live cycle side by
    side, state store schema, where Decimal and float meet. `docs/img/architecture.svg` drawn by
@@ -53,8 +53,9 @@ actually running it. No financial advice.
    Halt and resume from CLI and Telegram. What each alert means and what to do. Reading the logs.
    Backing up and restoring state. Topping up testnet balances per exchange. The rehearsal
    command as the first thing to run. A troubleshooting table keyed by exit code and error text.
-7. **thailand.md.** Each row of the spec's table verified against the provider's current
-   documentation, with the URL and the date checked: Binance and Bybit testnets, OKX demo, public
+7. **thailand.md.** Each row of the spec's table verified from installed SDK source and GitHub
+   (brief), with the file or URL and the date checked; anything not confirmable that way is an
+   owner check: Binance and Bybit testnets, OKX demo, public
    history endpoints, Alpaca paper availability, Bitkub public API, hosting, time zones (NYSE open
    in Bangkok time across US daylight saving), and the regulatory note as a written warning, not
    advice. Where the build container could not reach a provider's site, say so and list it as an
@@ -70,6 +71,8 @@ actually running it. No financial advice.
 
 ## Done when
 
+- `scripts/checks/04c.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - A fresh clone reaches a passing `kestrel backtest` on fixtures by following the README alone.
 - Every command and flag mentioned in the docs exists (script output attached to the handoff note).
 - Every provider claim carries a URL and a date, or is listed as an owner check.

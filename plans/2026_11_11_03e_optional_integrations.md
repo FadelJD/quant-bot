@@ -50,6 +50,8 @@ and vanish without a trace when no key is present.
 
 ## Done when
 
+- `scripts/checks/03e.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - With no keys, the smoke gate shows no AI or news commands and reports have no such section.
 - With a fake `httpx` transport, a narrative is produced, usage is recorded, the cap stops calls,
   and a failing provider yields the plain report with one warning.

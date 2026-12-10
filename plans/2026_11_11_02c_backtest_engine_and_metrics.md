@@ -9,7 +9,8 @@ the next open, realistic costs, exact accounting, byte-identical output for iden
 
 ## Owns
 
-`src/kestrel/backtest/`, `src/kestrel/reporting/metrics.py`.
+`src/kestrel/backtest/`, `src/kestrel/reporting/metrics.py`, `src/kestrel/reporting/__init__.py` (brief),
+`scripts/bench_backtest.py`.
 
 ## Current state
 
@@ -66,6 +67,8 @@ one strategy on 5 symbols over 4 years. Defects D03, D05 (engine half), D18, D19
 
 ## Done when
 
+- `scripts/checks/02c.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - The spec workload runs under 60 s on this machine; the number is in the handoff note.
 - Strict accounting assertions never fire on the three smoke backtests.
 - Two identical runs produce identical `result.json`.

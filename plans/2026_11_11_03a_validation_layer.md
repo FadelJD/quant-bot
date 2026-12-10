@@ -62,6 +62,8 @@ carries a wall-clock timestamp (D24).
 
 ## Done when
 
+- `scripts/checks/03a.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - Full validation on the quickstart finishes in under 60 s; quick mode in under 15 s.
 - The overfit fixture returns `fail`; a strong planted regime signal returns `pass`; the random
   walk returns `fail` or `caution`. Checked from a scratch script on fixed seeds, numbers recorded

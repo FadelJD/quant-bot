@@ -1,6 +1,6 @@
 # 04a · CLI and composition root
 
-Created 2026-11-11 · Wave 4 · Parallel with 04b, 04c · Needs all of waves 2 and 3 · Spec section 14
+Created 2026-11-11 · Wave 4 · **Runs first in wave 4; 04b and 04c start after it merges (brief)** · Needs all of waves 2 and 3 · Spec section 14
 
 ## Goal
 
@@ -57,11 +57,16 @@ A 400-line `cli.py` builds objects inline. All spec commands are registered. Def
 8. **Configs.** Final `backtest_crypto`, `backtest_equities`, `paper_crypto`, `paper_equities`,
    `quickstart_synthetic`, each with `params_by_name` for all three strategies and short comments.
    Every one loads into `RunConfig` in the smoke gate.
-9. **Flip the remaining smoke steps to required** with the wave gate: all three strategies,
-   `validate --quick`, report size, 3-day rehearsal, safety gate.
+9. **Request (do not edit) the remaining smoke steps (brief).** `scripts/smoke.py` belongs to
+   01 then 04b. Write the exact change in the PR description: flip to `required` all three
+   strategies, `validate --quick`, report size, 3-day rehearsal, safety gate, and switch the
+   rehearsal step to `kestrel run --rehearse`. The orchestrator applies it after the merge.
+10. **D26.** Logs go to stderr, `--json` writes exactly one JSON document to stdout.
 
 ## Done when
 
+- `scripts/checks/04a.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - Every command in the table runs from a fresh `kestrel init` folder on synthetic data.
 - `kestrel run` without a validation verdict, and with a `fail` verdict, both refuse with exit 1.
 - `kestrel run --rehearse 7d` prints a clean summary for each strategy.

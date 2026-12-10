@@ -25,8 +25,9 @@ exist. Only the mock has ever been constructed. Defects D11, D22 (adapter half).
      `set_sandbox_mode(True)` is called; then **every** URL in `exchange.urls["api"]` (it is a
      nested dict on most exchanges) is walked and each must match a testnet marker and must not
      match any known live host. One bad URL raises `ConfigError`.
-   - OKX has no separate host: its demo mode is a header (`x-simulated-trading: 1`). Verify how
-     CCXT expresses it and gate on that header being set, or drop OKX from the allowlist and say so.
+   - OKX has no separate host: its demo mode is a header (`x-simulated-trading: 1`). Verify from
+     the installed CCXT source how it is expressed and gate on that header being set; if that cannot
+     be verified offline, drop OKX from the allowlist (brief decision B04) and say so.
    - Re-check after `load_markets`, because CCXT can rewrite URLs.
    - `KNOWN_LIVE_URLS` is the list wave 5 iterates over; make it complete for Alpaca, Binance
      (including `api1` to `api4`, `fapi`, `dapi`), Bybit, OKX, Kraken, Coinbase, Bitkub.
@@ -71,6 +72,8 @@ exist. Only the mock has ever been constructed. Defects D11, D22 (adapter half).
 
 ## Done when
 
+- `scripts/checks/02e.py` is committed, runs every check below, and passes on `develop` after
+  the merge (brief).
 - Constructing either real adapter with any URL from `KNOWN_LIVE_URLS` raises `ConfigError` before
   a network call (checked with a fake exchange object from a scratch script).
 - `MockAdapter` runs every scenario type.
