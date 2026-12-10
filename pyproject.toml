@@ -183,3 +183,9 @@ name = "integrations never feed decisions"
 type = "forbidden"
 source_modules = ["kestrel.strategies", "kestrel.risk", "kestrel.backtest", "kestrel.live.runner"]
 forbidden_modules = ["kestrel.integrations"]
+
+[[tool.importlinter.contracts]]
+name = "notify never imports live or execution"
+type = "forbidden"
+source_modules = ["kestrel.notify"]
+forbidden_modules = ["kestrel.live", "kestrel.execution"]

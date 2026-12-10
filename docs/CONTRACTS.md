@@ -626,7 +626,8 @@ one.
 
 ```python
 AlertType = Literal["halt", "reconcile_drift", "adapter_error_streak", "stale_data",
-                    "daily_report", "weekly_report", "budget_80pct", "info"]
+                    "daily_report", "weekly_report", "budget_80pct", "info",
+                    "dead_man", "parity_drift"]  # last two added by 02f (additive)
 Severity = Literal["info", "warning", "critical"]
 
 @dataclass(frozen=True)

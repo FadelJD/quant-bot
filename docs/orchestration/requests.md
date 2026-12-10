@@ -14,8 +14,8 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02g | 03b | `bind_run` at start and `bind_cycle` per cycle inside the scheduler job; `log_unhandled(exc)` in the single top-level except; `timed("cycle", ...)`; `provenance_json TEXT` column on `runs`, filled in `start_run` | passed to 03b |
 | 02g | 02c | Optional: wrap `Backtester.run` phases in `timed(...)` | open (02c running in parallel; optional) |
 | 02g | 04b | `docs/CONTRACTS.md` "Run ledger": one line naming `SqliteRunLedger`, `provenance()`, `write_run_json()`, default path `state/ledger.db` | passed to 04b |
-| 02f | 01→04b `docs/CONTRACTS.md` | Add `dead_man` and `parity_drift` to the `AlertType` literal | open (apply after #3) |
-| 02f | 01→04b `pyproject.toml` | import-linter contract: `kestrel.notify` must not import `kestrel.live` or `kestrel.execution` | open (apply after #3) |
+| 02f | 01→04b `docs/CONTRACTS.md` | Add `dead_man` and `parity_drift` to the `AlertType` literal | applied (this commit) |
+| 02f | 01→04b `pyproject.toml` | import-linter contract: `kestrel.notify` must not import `kestrel.live` or `kestrel.execution` | applied (this commit) |
 | 02f | 02g `logsetup.py` | Redact Telegram tokens inside httpx request URLs | declined: already done on develop by 02g (`_TELEGRAM_RE`; verified a fake `bot<token>` URL is masked) |
 | 02f | 03b | Start the bot with `build_bot(...).start()` only in `kestrel run`; give it its own `StateStore` connection (commands run on the notifier thread); the halt callback only sets the flag | passed to 03b |
 | 02f | 04b | Optional smoke step running `scripts/checks/02f.py --fast` | passed to 04b |
