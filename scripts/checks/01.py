@@ -370,7 +370,8 @@ def check_config() -> str:
     # Secrets: no implicit .env; explicit load reads it.
     tmp = SCRATCH / "secrets"
     tmp.mkdir()
-    (tmp / ".env").write_text("KESTREL_TELEGRAM_CHAT_ID=from-dotenv\n", encoding="utf-8")
+    dotenv = "KESTREL_TELEGRAM_CHAT_ID=from-dotenv\n"  # pragma: allowlist secret (not a secret)
+    (tmp / ".env").write_text(dotenv, encoding="utf-8")
     cwd = Path.cwd()
     saved = os.environ.pop("KESTREL_TELEGRAM_CHAT_ID", None)
     try:
