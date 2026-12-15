@@ -51,6 +51,10 @@ TIERS = ("unit", "integration", "contract", "benchmark")
 GUARD = SocketGuard()
 """The one socket guard of this test process (each xdist worker has its own)."""
 
+_XFAIL_REJECTED = (
+    "xfail is not allowed in kestrel's suite (brief: never skip or xfail to get green); "
+    "fix the code or the test"
+)
 _CONTRACT_ENABLED = pytest.StashKey[bool]()
 _WORKDIR_BASE = pytest.StashKey[Path]()
 
@@ -155,8 +159,7 @@ def pytest_runtest_makereport(
         _fail(report, text)
     if hasattr(report, "wasxfail"):
         del report.wasxfail
-        _fail(report, "xfail is not allowed in kestrel's suite (brief: never skip or xfail to get "
-              "green); fix the code or the test")  # fmt: skip
+        _fail(report, _XFAIL_REJECTED)
     return report
 
 
