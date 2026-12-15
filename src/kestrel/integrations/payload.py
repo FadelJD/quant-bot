@@ -27,7 +27,7 @@ from decimal import Decimal
 from typing import Any
 
 from kestrel.integrations.base import PURPOSES, Purpose
-from kestrel.logsetup import redact
+from kestrel.logsetup import is_secret_field, redact
 
 # --------------------------------------------------------------------------- the allowlist
 
@@ -138,6 +138,7 @@ MAX_REASON_CHARS = 300
 MAX_POSITIONS = 50
 MAX_WARNING_KINDS = 20
 MAX_PARAMS = 30
+MAX_PARAM_STR = 24
 MAX_DESCRIPTION_CHARS = 600
 MAX_DOCSTRING_CHARS = 4_000
 MAX_SOURCE_CHARS = 20_000
@@ -197,7 +198,8 @@ def _number(value: object) -> int | float | bool | None:
 
 
 def _is_number(value: object) -> bool:
-    return value is None or _number(value) is not None
+    """Whether ``value`` is a number, a bool or ``None`` (non-finite numbers become ``null``)."""
+    return value is None or isinstance(value, bool | numbers.Real | Decimal)
 
 
 def _iso(value: object) -> str | None:
@@ -221,7 +223,10 @@ def _text(value: object, limit: int, *, keep_newlines: bool = False) -> str | No
 
 
 def _key_name(key: object) -> str:
-    return key if isinstance(key, str) and _IDENT.match(key) else "<invalid key>"
+    """The key as a field name, or ``<invalid key>`` (also for secret-looking names)."""
+    if isinstance(key, str) and _IDENT.match(key) and not is_secret_field(key):
+        return key
+    return "<invalid key>"
 
 
 _DROP = object()
@@ -270,7 +275,7 @@ class _Builder:
                 self.drop(f"params.{name}")
             elif _number(value) is not None:
                 out[name] = _number(value)
-            elif isinstance(value, str) and _IDENT.match(value):
+            elif isinstance(value, str) and len(value) <= MAX_PARAM_STR and _IDENT.match(value):
                 out[name] = value
             else:
                 self.drop(f"params.{name}")

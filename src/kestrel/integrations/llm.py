@@ -159,9 +159,10 @@ _ADVICE_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
         "imperative",
         re.compile(
             r"(?:^|[.!?;:]\s+|\n)\s*(?:(?:[-*+]|\d+[.)])\s*)?(?:please\s+|so\s+|now\s+)?"
-            r"(?:buy|sell|short|purchase|accumulate|dump|liquidate|exit|trim|go\s+(?:long|short)|"
-            r"load\s+up|take\s+profits?|cut\s+(?:your\s+)?loss(?:es)?|add\s+to|"
-            r"(?:increase|reduce)\s+your)\b" + _NOT_A_VERB,
+            r"(?:(?:buy|sell|short|purchase|accumulate|dump|liquidate|exit|trim)\b"
+            + _NOT_A_VERB
+            + r"|(?:go\s+(?:long|short)|load\s+up|take\s+profits?|cut\s+(?:your\s+)?loss(?:es)?|"
+            r"add\s+to|(?:increase|reduce)\s+your)\b)",
             re.IGNORECASE,
         ),
     ),
