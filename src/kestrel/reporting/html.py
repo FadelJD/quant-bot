@@ -84,6 +84,7 @@ METRICS_FILE = "metrics.json"
 VALIDATION_FILE = "validation.json"
 MANIFEST_FILE = "data_manifest.json"
 RUN_JSON_FILE = "run.json"
+DIAGNOSTICS_FILE = "diagnostics.json"
 
 PLOTLY_RESOURCE = "templates/vendor/plotly-basic.min.js.gz"
 """The vendored bundle, relative to the ``kestrel.reporting`` package."""
@@ -843,6 +844,44 @@ def _provenance(doc: Mapping[str, Any] | None) -> list[dict[str, str]]:
     return rows
 
 
+def _purged_cv(diagnostics: object, tz: ZoneInfo) -> dict[str, Any] | None:
+    """Purged k-fold panel from a strategy's ``diagnostics()`` (``xs_rank``); ``None`` if absent.
+
+    Shape (``XsRank.diagnostics``): ``method``, ``n_splits``, ``label_horizon``, ``embargo``,
+    ``n_samples``, ``n_timestamps``, ``model_fold``, ``folds`` (``fold``, ``test_start``,
+    ``test_end``, ``n_train``, ``n_test``, ``n_test_timestamps``, ``rank_ic``), ``mean_rank_ic``
+    and, when ``folds`` is empty, ``reason``. Missing keys render as ``n/a``.
+    """
+    if not isinstance(diagnostics, Mapping) or "folds" not in diagnostics:
+        return None
+    folds = []
+    for f in diagnostics.get("folds") or []:
+        if isinstance(f, Mapping):
+            folds.append(
+                {
+                    "fold": fmt_int(f.get("fold")),
+                    "test": (
+                        f"{fmt_ts(f.get('test_start'), tz)} to {fmt_ts(f.get('test_end'), tz)}"
+                    ),
+                    "n_train": fmt_int(f.get("n_train")),
+                    "n_test": fmt_int(f.get("n_test")),
+                    "n_stamps": fmt_int(f.get("n_test_timestamps")),
+                    "rank_ic": fmt_num(f.get("rank_ic"), 3),
+                }
+            )
+    return {
+        "method": str(diagnostics.get("method") or "purged_kfold"),
+        "n_splits": fmt_int(diagnostics.get("n_splits")),
+        "horizon": fmt_int(diagnostics.get("label_horizon")),
+        "embargo": fmt_int(diagnostics.get("embargo")),
+        "n_samples": fmt_int(diagnostics.get("n_samples")),
+        "n_timestamps": fmt_int(diagnostics.get("n_timestamps")),
+        "mean_rank_ic": fmt_num(diagnostics.get("mean_rank_ic"), 3),
+        "reason": str(diagnostics.get("reason") or ""),
+        "folds": folds,
+    }
+
+
 def _halts(metrics: Mapping[str, Any], tz: ZoneInfo) -> list[dict[str, str]]:
     halts = metrics.get("halts")
     if not isinstance(halts, list):
@@ -866,6 +905,7 @@ def _context(
     provenance: Mapping[str, Any] | None,
     live: bool,
     extra_note: str | None = None,
+    diagnostics: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     tz = _zone(display_tz)
     if live:
@@ -950,6 +990,7 @@ def _context(
         "config_dump": json.dumps(cfg, indent=2, sort_keys=True, ensure_ascii=False, default=str),
         "manifest": _manifest(manifest, tz),
         "provenance": _provenance(provenance),
+        "purged_cv": _purged_cv(diagnostics, tz),
         "plotly_js": plotly_js() if figures else "",
         "plotly_config": _script_json(PLOTLY_CONFIG),
         "plotly_version": PLOTLY_VERSION,
@@ -965,6 +1006,7 @@ def build_report_html(
     provenance: Mapping[str, Any] | None = None,
     live: bool = False,
     note: str | None = None,
+    diagnostics: Mapping[str, Any] | None = None,
 ) -> str:
     """Render the report to a string (no file is written; no size check).
 
@@ -977,6 +1019,8 @@ def build_report_html(
         provenance: The ``run.json`` document (I7), if any.
         live: Word the report as a paper-trading record instead of a backtest.
         note: Extra line for the banner (e.g. why ``validation.json`` could not be read).
+        diagnostics: A strategy's ``diagnostics()`` output (``xs_rank``'s purged k-fold rank
+            IC); shown in the robustness section when given, absent means no panel.
 
     Returns:
         The complete HTML document.
@@ -989,6 +1033,7 @@ def build_report_html(
         provenance=provenance,
         live=live,
         extra_note=note,
+        diagnostics=diagnostics,
     )
     return _env.get_template("report.html.j2").render(**ctx)
 
@@ -1015,6 +1060,7 @@ def render_report(
     manifest: object = None,
     display_tz: str = "Asia/Bangkok",
     provenance: Mapping[str, Any] | None = None,
+    diagnostics: Mapping[str, Any] | None = None,
 ) -> Path:
     """Render the report to ``path`` (UTF-8, LF line endings).
 
@@ -1025,6 +1071,7 @@ def render_report(
         manifest: Data manifest rows from ``DataService.data_manifest()``, if any.
         display_tz: IANA zone for every timestamp shown.
         provenance: The ``run.json`` document, if any.
+        diagnostics: A strategy's ``diagnostics()`` output, if any.
 
     Returns:
         ``path``.
@@ -1039,6 +1086,7 @@ def render_report(
         manifest=manifest,
         display_tz=display_tz,
         provenance=provenance,
+        diagnostics=diagnostics,
     )
     return _write_checked(html, Path(path))
 
@@ -1064,14 +1112,16 @@ def write_run_report(
     manifest: object = None,
     provenance: Mapping[str, Any] | None = None,
     display_tz: str | None = None,
+    diagnostics: Mapping[str, Any] | None = None,
 ) -> Path:
     """Save everything a run needs to be re-rendered, then render ``report.html`` from disk.
 
     Writes into ``out_dir``: the result files (:meth:`BacktestResult.save`), ``validation.json``
     (when ``validation`` is given), ``data_manifest.json`` (when ``manifest`` is given),
     ``run.json`` (when ``provenance`` is given, through :func:`kestrel.ledger.write_run_json`),
-    ``metrics.json`` and ``report.html``. The report is rendered by :func:`load_and_render`, so
-    ``kestrel report --run-id`` later produces the same bytes.
+    ``diagnostics.json`` (when ``diagnostics`` is given), ``metrics.json`` and ``report.html``.
+    The report is rendered by :func:`load_and_render`, so ``kestrel report --run-id`` later
+    produces the same bytes.
 
     Args:
         result: The backtest result.
@@ -1080,6 +1130,7 @@ def write_run_report(
         manifest: ``DataService.data_manifest()`` rows, if any.
         provenance: ``kestrel.ledger.provenance(...)`` output, if any; ``run_id`` is added.
         display_tz: Zone for the report; defaults to the run config's ``display_tz``.
+        diagnostics: The strategy's ``diagnostics()`` output (``xs_rank``), if any.
 
     Returns:
         The path of ``report.html``.
@@ -1103,6 +1154,8 @@ def write_run_report(
         (folder / MANIFEST_FILE).write_bytes(dumps_stable(payload).encode("ascii"))
     if provenance is not None:
         write_run_json(folder, {**dict(provenance), "run_id": result.run_id})
+    if diagnostics is not None:
+        (folder / DIAGNOSTICS_FILE).write_bytes(dumps_stable(dict(diagnostics)).encode("ascii"))
     write_metrics_json(result, folder / METRICS_FILE, doc)
     return load_and_render(folder, display_tz=display_tz)
 
@@ -1113,7 +1166,7 @@ def load_and_render(
     """Re-render a run's report from its folder, with no re-run (D09, ``kestrel report``).
 
     Reads the saved result (:meth:`BacktestResult.load`), and when present ``validation.json``,
-    ``data_manifest.json`` and ``run.json``.
+    ``data_manifest.json``, ``run.json`` and ``diagnostics.json``.
 
     Args:
         run_dir: The run folder written by :func:`write_run_report`.
@@ -1137,7 +1190,8 @@ def load_and_render(
     validation, v_note = _read_json(folder / VALIDATION_FILE)
     manifest, m_note = _read_json(folder / MANIFEST_FILE)
     provenance, p_note = _read_json(folder / RUN_JSON_FILE)
-    notes = "; ".join(n for n in (v_note, m_note, p_note) if n) or None
+    diagnostics, d_note = _read_json(folder / DIAGNOSTICS_FILE)
+    notes = "; ".join(n for n in (v_note, m_note, p_note, d_note) if n) or None
     tz = display_tz or str(result.config.get("display_tz") or "Asia/Bangkok")
     html = build_report_html(
         result,
@@ -1146,6 +1200,7 @@ def load_and_render(
         display_tz=tz,
         provenance=provenance if isinstance(provenance, Mapping) else None,
         note=notes,
+        diagnostics=diagnostics if isinstance(diagnostics, Mapping) else None,
     )
     return _write_checked(html, Path(out_path) if out_path else folder / REPORT_FILE)
 

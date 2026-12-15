@@ -308,6 +308,25 @@ footer { margin:32px 0 8px; padding-top:8px; border-top:1px solid var(--line); c
 {% else %}
 <p class="muted">Not available: no validation of this run.</p>
 {% endif %}
+{% if purged_cv %}
+{% set cv = purged_cv %}
+<h3 id="purged-cv">Purged k-fold cross-validation</h3>
+<p>Out-of-fold rank IC of the strategy's model: mean <strong>{{ cv.mean_rank_ic }}</strong> over {{ cv.n_splits }} contiguous folds ({{ cv.n_samples }} samples on {{ cv.n_timestamps }} timestamps). Training rows whose {{ cv.horizon }}-bar label window overlaps a test fold are purged, and an embargo of {{ cv.embargo }} bars follows each test fold. A mean near zero means no out-of-sample ranking skill.</p>
+{% if cv.folds %}
+<div class="scroll">
+<table>
+<thead><tr><th scope="col">Fold</th><th scope="col">Test window</th><th scope="col" class="n">Train rows</th><th scope="col" class="n">Test rows</th><th scope="col" class="n">Test bars</th><th scope="col" class="n">Rank IC</th></tr></thead>
+<tbody>
+{% for f in cv.folds %}
+<tr><th scope="row">{{ f.fold }}</th><td>{{ f.test }}</td><td class="n">{{ f.n_train }}</td><td class="n">{{ f.n_test }}</td><td class="n">{{ f.n_stamps }}</td><td class="n">{{ f.rank_ic }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No folds{% if cv.reason %}: {{ cv.reason }}{% endif %}.</p>
+{% endif %}
+{% endif %}
 </section>
 
 <section aria-labelledby="config">
