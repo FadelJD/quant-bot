@@ -436,6 +436,59 @@ def drop_below_min_notional(
     return kept, dropped
 
 
+def _fit_buys_to_gross(
+    orders: Iterable[OrderIntent],
+    *,
+    positions: Mapping[str, float],
+    prices: Mapping[str, float],
+    equity: float,
+    max_gross: float,
+    meta: Mapping[str, MarketMeta],
+) -> tuple[list[OrderIntent], list[str]]:
+    """Step 8, continued: scale buys down pro rata so the orders keep the gross within the limit.
+
+    Steps 5 to 7 keep the weights traded to within ``max_gross``, but a sell dropped below the
+    minimum notional (dust above all, which cannot be sold) leaves its position in place, and
+    buys elsewhere would then take the gross above the limit. Buys are scaled down pro rata by
+    that excess, rounded down to the lot step, and dropped below the minimum notional.
+
+    Args:
+        orders: Orders kept by :func:`drop_below_min_notional`.
+        positions: Symbol -> current quantity.
+        prices: Symbol -> reference price (positions without a usable one cannot be valued).
+        equity: Current equity.
+        max_gross: ``max_gross_exposure``.
+        meta: Symbol -> market metadata (defaults when missing).
+
+    Returns:
+        The orders, and the symbols whose buy was scaled down or dropped.
+    """
+    orders = list(orders)
+    buys = sum(o.notional for o in orders if o.side == "buy")
+    if buys <= 0:  # no buys (a buy exists only when equity > 0)
+        return orders, []
+    after = {s: max(q, 0.0) for s, q in positions.items()}
+    for o in orders:
+        after[o.symbol] = after.get(o.symbol, 0.0) + (o.qty if o.side == "buy" else -o.qty)
+    priced = ((q, _price(prices, s)) for s, q in after.items())
+    excess = sum(q * p for q, p in priced if p is not None and q > 0) / equity - max_gross
+    if excess <= _EPS:
+        return orders, []
+    keep = max(1.0 - excess * equity / buys, 0.0)
+    out: list[OrderIntent] = []
+    cut: list[str] = []
+    for o in orders:
+        if o.side == "buy":
+            m = _meta(meta, o.symbol)
+            cut.append(o.symbol)
+            qty = m.round_qty(o.qty * keep)
+            if qty <= 0 or qty * o.est_price < m.min_notional:
+                continue
+            o = OrderIntent(o.symbol, "buy", qty, o.est_price, o.reason)
+        out.append(o)
+    return out, cut
+
+
 def cap_order_count(
     orders: Iterable[OrderIntent], max_orders: int
 ) -> tuple[list[OrderIntent], list[str]]:
@@ -533,7 +586,20 @@ def apply_limits(
     report.dust_left = len(dust)
     if dust:
         report.notes.append(f"dust below the minimum notional left in place: {', '.join(dust)}")
-    done("min_notional", small)
+    orders, cut = _fit_buys_to_gross(
+        orders,
+        positions=positions,
+        prices=prices,
+        equity=equity,
+        max_gross=cfg.max_gross_exposure,
+        meta=meta,
+    )
+    if cut:
+        report.scaled_gross = True
+        report.notes.append(
+            f"buys scaled down to keep the gross within the limit: {', '.join(cut)}"
+        )
+    done("min_notional", sorted({*small, *cut}))
 
     orders, excess = cap_order_count(orders, cfg.max_orders_per_bar)
     report.dropped_excess = len(excess)

@@ -21,7 +21,8 @@ step is a pure function in :mod:`kestrel.risk.limits` that returns what it chang
 7. ``lot_rounding``: buys round down, partial sells round up within the held quantity, full
    exits keep the exact quantity.
 8. ``min_notional``: drop orders below the market's minimum notional; a position worth less
-   than the minimum cannot be sold, so it is reported as dust and left in place.
+   than the minimum cannot be sold, so it is reported as dust and left in place. When a sell
+   dropped here would leave the gross above ``max_gross_exposure``, buys are scaled down pro rata.
 9. ``max_orders_per_bar``: keep at most ``max_orders_per_bar``, dropping the smallest (buys
    before sells).
 
