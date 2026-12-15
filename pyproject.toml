@@ -41,6 +41,9 @@ dependencies = [
 [project.optional-dependencies]
 ml = ["lightgbm>=4.3", "scikit-learn>=1.4"]
 research = ["yfinance>=0.2.40"]
+ai = [
+    "anthropic>=1.0",
+]
 
 [project.urls]
 Homepage = "https://github.com/FadelJD/quant-bot"
