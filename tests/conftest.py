@@ -171,6 +171,22 @@ def _fail(report: pytest.TestReport, text: str) -> None:
         report.longrepr = text
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _kestrel_session_cwd(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
+    """A private working folder for the whole session, per xdist worker.
+
+    Module- and session-scoped fixtures run before the per-test sandbox below. Without this, a
+    fixture that writes through a relative path (``data/cache``, ``reports/``) wrote into the
+    checkout, shared by every parallel worker, which raced under load.
+    """
+    saved = os.getcwd()
+    os.chdir(tmp_path_factory.mktemp("session_cwd"))
+    try:
+        yield
+    finally:
+        os.chdir(saved)
+
+
 @pytest.fixture(autouse=True)
 def _kestrel_sandbox(
     request: pytest.FixtureRequest, tmp_path_factory: pytest.TempPathFactory
