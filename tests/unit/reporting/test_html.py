@@ -32,7 +32,7 @@ from kestrel.reporting.html import (
     render_report,
     write_run_report,
 )
-from tests.unit.reporting.results import small_result, validation_for
+from tests.unit.reporting.results import external_references, small_result, validation_for
 
 BANGKOK = ZoneInfo("Asia/Bangkok")
 NEW_YORK = ZoneInfo("America/New_York")
@@ -59,23 +59,6 @@ robustness checks), configuration dump, data manifest (and plan 03c's provenance
 def body(page: str) -> str:
     """The page after ``<main>`` (the table of contents repeats every anchor before it)."""
     return page[page.index("<main>") :]
-
-
-def outside_bundle(page: str) -> str:
-    """The page without the inlined plotly.js bundle (third-party code, checked by hash)."""
-    return page.replace(plotly_js(), "")
-
-
-def external_references(page: str) -> list[str]:
-    """Every URL or remote-loading construct outside the bundle, config dump and manifest."""
-    rest = outside_bundle(page)
-    start, end = rest.find('id="config"'), rest.find('id="provenance"')
-    if start != -1 and end != -1:
-        rest = rest[:start] + rest[end:]
-    found = re.findall(r"(?:https?:)?//[A-Za-z0-9.-]+\.[A-Za-z]{2,}[^\s\"'<>]*", rest)
-    for pattern in (r"<link\b", r"<img\b", r"<iframe\b", r"\ssrc=", r"@import", r"url\("):
-        found += re.findall(pattern, rest)
-    return found
 
 
 # --------------------------------------------------------------------------- formatting

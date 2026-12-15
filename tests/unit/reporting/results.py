@@ -1,4 +1,5 @@
-"""Inputs for the reporting unit tests: one small backtest and validations shaped for it.
+"""Inputs for the reporting tests: one small backtest, validations shaped for it, and the
+check that a report makes no external reference.
 
 The backtest runs once per process (two synthetic pairs, 2024 daily, ``sma_cross``; about 0.1 s)
 and every caller gets a deep copy, so no test can change another test's input.
@@ -9,10 +10,12 @@ from __future__ import annotations
 import copy
 import functools
 import json
+import re
 from typing import Any
 
 from kestrel.backtest.engine import BacktestResult
 from kestrel.config import RunConfig, template_dir
+from kestrel.reporting.html import plotly_js
 from tests.helpers import make_run_config, synthetic_frames, to_utc
 
 WINDOW = {"start": "2024-01-01", "end": "2024-12-31"}
@@ -66,3 +69,20 @@ def validation_for(
         doc["reasons"] = reasons
     doc.update(fields)
     return doc
+
+
+def outside_bundle(page: str) -> str:
+    """The page without the inlined plotly.js bundle (third-party code, checked by hash)."""
+    return page.replace(plotly_js(), "")
+
+
+def external_references(page: str) -> list[str]:
+    """Every URL or remote-loading construct outside the bundle, config dump and manifest."""
+    rest = outside_bundle(page)
+    start, end = rest.find('id="config"'), rest.find('id="provenance"')
+    if start != -1 and end != -1:
+        rest = rest[:start] + rest[end:]
+    found = re.findall(r"(?:https?:)?//[A-Za-z0-9.-]+\.[A-Za-z]{2,}[^\s\"'<>]*", rest)
+    for pattern in (r"<link\b", r"<img\b", r"<iframe\b", r"\ssrc=", r"@import", r"url\("):
+        found += re.findall(pattern, rest)
+    return found
