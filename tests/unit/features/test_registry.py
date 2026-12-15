@@ -93,22 +93,21 @@ def test_unknown_feature_lists_the_known_families() -> None:
     assert "'sma'" in str(err.value)
 
 
-@pytest.mark.parametrize(
-    ("name", "canonical"),
-    [
-        ("macd", "macd_12_26_9"),
-        ("boll", "boll_20_2"),
-        ("rsi", "rsi_14"),
-        ("adx", "adx_14"),
-        ("vol_regime", "vol_regime_20_250"),
-        ("trend_regime", "trend_regime_200"),
-        ("boll_20_2.5", "boll_20_2.5"),
-        ("dollar_volume", "dollar_volume"),
-        ("ret_log_5", "ret_log_5"),
-    ],
-)
-def test_canonical_names(name: str, canonical: str) -> None:
-    assert canonical_name(name) == canonical
+CANONICAL: dict[str, str] = {
+    "macd": "macd_12_26_9",
+    "boll": "boll_20_2",
+    "rsi": "rsi_14",
+    "adx": "adx_14",
+    "vol_regime": "vol_regime_20_250",
+    "trend_regime": "trend_regime_200",
+    "boll_20_2.5": "boll_20_2.5",
+    "dollar_volume": "dollar_volume",
+    "ret_log_5": "ret_log_5",
+}
+
+
+def test_canonical_names() -> None:
+    assert {name: canonical_name(name) for name in CANONICAL} == CANONICAL
 
 
 def test_longest_family_prefix_wins() -> None:

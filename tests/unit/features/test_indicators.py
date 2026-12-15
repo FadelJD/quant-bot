@@ -244,42 +244,41 @@ def test_family_matches_its_formula_on_160_random_bars(family: str) -> None:
         assert_values(out[col], values, tol=1e-9, label=f"{name}:{col}")
 
 
-@pytest.mark.parametrize(
-    "name", ["ret_1", "ret_5", "ret_20", "ret_log_1", "ret_log_5", "ret_log_20", "vol_20", "vol_60"]
-)
-def test_spec_return_and_volatility_horizons(name: str) -> None:
+def test_spec_return_and_volatility_horizons() -> None:
     """Spec 7: returns at 1, 5 and 20 bars; volatility at 20 and 60 bars, annualised."""
     frame = random_ohlcv(n=90)
-    out = build_features(frame, [name], per_year=365.0)
-    want = ref.reference_columns(name, as_lists(frame), 365.0)[name]
-    assert_values(out[name], want, tol=1e-9, label=name)
+    names = ["ret_1", "ret_5", "ret_20", "ret_log_1", "ret_log_5", "ret_log_20", "vol_20", "vol_60"]
+    out = build_features(frame, names, per_year=365.0)
+    for name in names:
+        want = ref.reference_columns(name, as_lists(frame), 365.0)[name]
+        assert_values(out[name], want, tol=1e-9, label=name)
 
 
 # --------------------------------------------------------------------------- declarations
 
 
-@pytest.mark.parametrize(
-    ("name", "lookback"),
-    [
-        ("ret_20", 21),
-        ("ret_log_5", 6),
-        ("vol_20", 21),
-        ("sma_50", 50),
-        ("ema_20", 60),
-        ("macd_12_26_9", 3 * 26 + 3 * 9),
-        ("adx_14", 70),
-        ("rsi_14", 57),
-        ("boll_20_2", 20),
-        ("zscore_20", 20),
-        ("volz_20", 20),
-        ("dollar_volume", 1),
-        ("vol_regime_20_250", 270),
-        ("trend_regime_200", 200),
-    ],
-)
-def test_declared_lookback(name: str, lookback: int) -> None:
-    """The lookbacks each docstring states (02b handoff table)."""
-    assert lookback_of([name]) == lookback
+DECLARED_LOOKBACK: dict[str, int] = {
+    "ret_20": 21,
+    "ret_log_5": 6,
+    "vol_20": 21,
+    "sma_50": 50,
+    "ema_20": 60,
+    "macd_12_26_9": 3 * 26 + 3 * 9,
+    "adx_14": 70,
+    "rsi_14": 57,
+    "boll_20_2": 20,
+    "zscore_20": 20,
+    "volz_20": 20,
+    "dollar_volume": 1,
+    "vol_regime_20_250": 270,
+    "trend_regime_200": 200,
+}
+"""The lookbacks each docstring states (02b handoff table)."""
+
+
+def test_declared_lookbacks() -> None:
+    got = {name: lookback_of([name]) for name in DECLARED_LOOKBACK}
+    assert got == DECLARED_LOOKBACK
 
 
 @pytest.mark.parametrize("family", sorted(SMALL))
@@ -307,24 +306,26 @@ def test_only_the_smoothers_are_recursive() -> None:
     assert is_recursive(["sma_5", "rsi_14"]) and not is_recursive(["sma_5", "boll_20_2"])
 
 
-@pytest.mark.parametrize(
-    ("name", "needle"),
-    [
-        ("vol_1", "at least 2"),
-        ("vol_regime_1_20", "at least 2"),
-        ("vol_regime_5_2", "at least 3"),
-        ("macd_26_12_9", "less than slow"),
-        ("macd_12_12_9", "less than slow"),
-        ("boll_1_2", "at least 2"),
-        ("boll_20_0", "positive"),
-        ("zscore_1", "at least 2"),
-        ("volz_1", "at least 2"),
-    ],
-)
-def test_family_parameter_checks(name: str, needle: str) -> None:
-    with pytest.raises(ConfigError, match=re.escape(needle)) as err:
-        build_features(random_ohlcv(n=30), [name])
-    assert repr(name) in str(err.value)
+PARAMETER_CHECKS: dict[str, str] = {
+    "vol_1": "at least 2",
+    "vol_regime_1_20": "at least 2",
+    "vol_regime_5_2": "at least 3",
+    "macd_26_12_9": "less than slow",
+    "macd_12_12_9": "less than slow",
+    "boll_1_2": "at least 2",
+    "boll_20_0": "positive",
+    "zscore_1": "at least 2",
+    "volz_1": "at least 2",
+}
+"""A name each family's own parameter check rejects -> the reason it gives."""
+
+
+def test_family_parameter_checks() -> None:
+    frame = random_ohlcv(n=30)
+    for name, needle in PARAMETER_CHECKS.items():
+        with pytest.raises(ConfigError) as err:
+            build_features(frame, [name])
+        assert repr(name) in str(err.value) and needle in str(err.value), name
 
 
 # --------------------------------------------------------------------------- edge behaviour

@@ -32,13 +32,11 @@ from kestrel.strategies.xs_rank import (
 # --------------------------------------------------------------------------- embargo
 
 
-@pytest.mark.parametrize(
-    ("n", "h", "usable"),
-    [(100, 20, 60), (101, 20, 61), (41, 20, 1), (40, 20, 0), (39, 20, 0), (0, 5, 0), (12, 1, 10)],
-)
-def test_usable_rows(n: int, h: int, usable: int) -> None:
+def test_usable_rows() -> None:
     """Rows ``0 .. n - 1 - 2h`` train a model at row ``n - 1``: ``max(n - 2h, 0)`` of them."""
-    assert usable_rows(n, h) == usable
+    cases = [(100, 20, 60), (101, 20, 61), (41, 20, 1), (40, 20, 0), (39, 20, 0), (0, 5, 0)]
+    for n, h, usable in [*cases, (12, 1, 10)]:
+        assert usable_rows(n, h) == usable, (n, h)
 
 
 # --------------------------------------------------------------------------- rank IC

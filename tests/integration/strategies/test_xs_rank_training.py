@@ -156,6 +156,16 @@ def test_rows_with_a_nan_feature_or_label_do_not_train(tmp_path: Path) -> None:
     assert np.isfinite(data[list(FEATURE_COLS)].to_numpy()).all()
 
 
+def test_a_symbol_without_a_usable_row_adds_nothing_and_is_not_retried(tmp_path: Path) -> None:
+    frames = xs_frames(40, ("AAA", "BBB", "DDD"))
+    frames["DDD"]["ret_5"] = np.nan  # no complete feature row anywhere
+    strat = build(tmp_path, horizon=5)
+    data = strat.training_frame(last_ctx(frames))
+    assert set(data["sym"]) == {"AAA", "BBB"} and len(data) == 2 * 30
+    again = strat.training_frame(last_ctx(frames))
+    pd.testing.assert_frame_equal(again, data)  # the pool is not extended twice
+
+
 def test_an_empty_universe_gives_an_empty_training_set(tmp_path: Path) -> None:
     data = build(tmp_path).training_frame(last_ctx(xs_frames(5)))
     assert data.empty
@@ -271,6 +281,15 @@ def test_a_symbol_with_a_nan_feature_is_not_scored(tmp_path: Path) -> None:
     targets = strat.on_bar(last_ctx(frames))
     assert set(targets) == {"AAA", "CCC"}
     assert all(w == pytest.approx(1 / 3) for w in targets.values())
+
+
+def test_a_rebalance_with_nothing_to_score_holds_cash(tmp_path: Path) -> None:
+    strat, _ = trained(tmp_path, rebalance_every=1)
+    frames = xs_frames(41)
+    for frame in frames.values():
+        frame.loc[frame.index[-1], "vol_60"] = np.nan
+    assert strat.on_bar(last_ctx(frames)) == {}
+    assert strat.state()["current"] == {}
 
 
 def test_an_empty_frame_is_not_scored(tmp_path: Path) -> None:
@@ -476,6 +495,17 @@ def test_diagnostics_report_purged_folds(tmp_path: Path) -> None:
     # Cached per model: the same answer, as a copy the caller may change.
     diag["folds"].clear()
     assert len(strat.diagnostics(n_splits=3)["folds"]) == 3
+
+
+def test_diagnostics_leave_a_fold_too_small_to_fit_without_an_ic(tmp_path: Path) -> None:
+    """60 samples over 5 folds: no training part reaches 50 samples, so no fold is scored."""
+    strat = build(tmp_path, horizon=5)
+    frames = xs_frames(40, ("A", "B"))
+    assert strat.on_bar(last_ctx(frames))
+    diag = strat.diagnostics(n_splits=5)
+    assert diag["n_samples"] == 60 and len(diag["folds"]) == 5
+    assert all(f["rank_ic"] is None for f in diag["folds"])
+    assert diag["mean_rank_ic"] is None and "reason" not in diag
 
 
 def test_diagnostics_explain_an_impossible_split(tmp_path: Path) -> None:

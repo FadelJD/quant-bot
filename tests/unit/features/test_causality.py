@@ -299,52 +299,52 @@ def test_features_package_has_no_lookahead_pattern() -> None:
     assert scan_package() == []
 
 
-@pytest.mark.parametrize(
-    ("source", "needle"),
-    [
-        ("x.shift(-1)", "negative period"),
-        ("x.shift(periods=-3)", "negative period"),
-        ("x.shift(-n)", "negative period"),
-        ("x.diff(-1)", "negative period"),
-        ("x.pct_change(-2)", "negative period"),
-        ("x.rolling(5, center=True).mean()", "center=True"),
-        ("x.bfill()", ".bfill"),
-        ("x.backfill()", ".backfill"),
-        ("x.fillna(method='bfill')", "method='bfill'"),
-        ("x.interpolate()", ".interpolate"),
-        ("x - x.mean()", "full-series"),
-        ("x / x.std()", "full-series"),
-        ("x.rank(pct=True)", "full-series"),
-        ("x.quantile(0.9)", "full-series"),
-        ("np.std(x)", "np.std() over a whole array"),
-        ("numpy.percentile(x, 90)", "np.percentile()"),
-    ],
+LEAKY_SOURCE: dict[str, str] = {
+    "x.shift(-1)": "negative period",
+    "x.shift(periods=-3)": "negative period",
+    "x.shift(-n)": "negative period",
+    "x.diff(-1)": "negative period",
+    "x.pct_change(-2)": "negative period",
+    "x.rolling(5, center=True).mean()": "center=True",
+    "x.bfill()": ".bfill",
+    "x.backfill()": ".backfill",
+    "x.fillna(method='bfill')": "method='bfill'",
+    "x.interpolate()": ".interpolate",
+    "x - x.mean()": "full-series",
+    "x / x.std()": "full-series",
+    "x.rank(pct=True)": "full-series",
+    "x.quantile(0.9)": "full-series",
+    "np.std(x)": "np.std() over a whole array",
+    "numpy.percentile(x, 90)": "np.percentile()",
+}
+"""Source with a lookahead pattern -> text the scan must report."""
+
+CAUSAL_SOURCE: tuple[str, ...] = (
+    "x.shift(1)",
+    "x.shift(periods=2)",
+    "x.diff()",
+    "x.pct_change(1)",
+    "x.rolling(5, min_periods=5).mean()",
+    "x.rolling(5, center=False).mean()",
+    "x.ewm(span=5, adjust=False).mean()",
+    "x.expanding().max()",
+    "wide.mean(axis=1)",
+    "wide.rank(axis='columns', pct=True)",
+    "x.mean()  # causal-ok: test of the opt-out",
+    "x.ffill()",
 )
-def test_static_scan_flags_a_lookahead_pattern(source: str, needle: str) -> None:
-    found = scan_source(source + "\n", filename="planted.py")
-    assert found and found[0].startswith("planted.py:1: ")
-    assert any(needle in f for f in found), found
 
 
-@pytest.mark.parametrize(
-    "source",
-    [
-        "x.shift(1)",
-        "x.shift(periods=2)",
-        "x.diff()",
-        "x.pct_change(1)",
-        "x.rolling(5, min_periods=5).mean()",
-        "x.rolling(5, center=False).mean()",
-        "x.ewm(span=5, adjust=False).mean()",
-        "x.expanding().max()",
-        "wide.mean(axis=1)",
-        "wide.rank(axis='columns', pct=True)",
-        "x.mean()  # causal-ok: test of the opt-out",
-        "x.ffill()",
-    ],
-)
-def test_static_scan_allows_causal_code(source: str) -> None:
-    assert scan_source(source + "\n") == []
+def test_static_scan_flags_every_lookahead_pattern() -> None:
+    for source, needle in LEAKY_SOURCE.items():
+        found = scan_source(source + "\n", filename="planted.py")
+        assert found and found[0].startswith("planted.py:1: "), source
+        assert any(needle in f for f in found), (source, found)
+
+
+def test_static_scan_allows_causal_code() -> None:
+    for source in CAUSAL_SOURCE:
+        assert scan_source(source + "\n") == [], source
 
 
 def test_static_scan_reports_lines_in_order(tmp_path: Path) -> None:
