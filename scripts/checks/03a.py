@@ -3,9 +3,11 @@
 Standard library plus kestrel (and its dependencies) only. No network. One line per check; exit 1
 if any check fails. Run from the repo root (identical in PowerShell and bash):
 
-    uv run python scripts/checks/03a.py           # everything (about 5 minutes)
+    uv run python scripts/checks/03a.py           # every Done-when check (about 4 minutes)
     uv run python scripts/checks/03a.py --fast    # skip static checks, smoke, and 17 of the
                                                   # 20 random-walk seeds
+    uv run python scripts/checks/03a.py --spec-workload   # also plan item 1's budgets on the
+                                                          # 20-symbol spec workload (~6 minutes)
 
 Defects proved closed here:
 
@@ -927,6 +929,42 @@ def check_smoke_validate() -> str:
     return f"scripts/smoke.py --only validate: {detail}"
 
 
+SPEC_QUICK_BUDGET_S = 30.0
+SPEC_FULL_BUDGET_S = 180.0
+
+
+def check_spec_workload() -> str:
+    """Plan 03a item 1: quick under 30 s and full under 3 minutes on the spec workload.
+
+    The workload is ``scripts/bench_backtest.py``'s (20 symbols, 1 461 daily bars) for each spec
+    strategy with its defaults (``xs_rank`` only with the ``ml`` extra). Times include the
+    full-period backtest, as ``kestrel validate`` does.
+    """
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from bench_backtest import make_frames
+
+    frames = make_frames()
+    names = ["sma_cross", "boll_revert"]
+    if importlib.util.find_spec("lightgbm") is not None:
+        names.append("xs_rank")
+    parts: list[str] = []
+    over: list[str] = []
+    for name in names:
+        params = {"model_dir": str(SCRATCH / "models")} if name == "xs_rank" else {}
+        cfg = config(name, params)
+        for quick, budget in ((True, SPEC_QUICK_BUDGET_S), (False, SPEC_FULL_BUDGET_S)):
+            t0 = time.perf_counter()
+            res = run_backtest(cfg, frames=frames)
+            run_validation(cfg, frames, result=res, quick=quick)
+            secs = time.perf_counter() - t0
+            label = f"{name} {'quick' if quick else 'full'} {secs:.0f}s"
+            parts.append(label)
+            if secs >= budget:
+                over.append(f"{label} (budget {budget:.0f}s)")
+    expect(not over, "over budget: " + "; ".join(over) + " | all: " + ", ".join(parts))
+    return "spec workload within budgets: " + ", ".join(parts)
+
+
 CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("ruff-check", check_ruff, True),
     ("ruff-format", check_format, True),
@@ -953,6 +991,9 @@ CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("random-walk-20", check_random_walk, False),
     ("smoke-validate", check_smoke_validate, True),
 )
+OPT_IN: tuple[tuple[str, Callable[[], str], bool], ...] = (
+    ("spec-workload", check_spec_workload, True),
+)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -962,14 +1003,20 @@ def main(argv: list[str] | None = None) -> int:
         "--fast", action="store_true", help="skip static checks and smoke; 3 random-walk seeds"
     )
     parser.add_argument("--only", action="append", help="run only the named check (repeatable)")
+    parser.add_argument(
+        "--spec-workload",
+        action="store_true",
+        help="also time plan item 1's budgets on the 20-symbol spec workload",
+    )
     args = parser.parse_args(argv)
+    selected = CHECKS + (OPT_IN if args.spec_workload else ())
     FAST = bool(args.fast)
     configure_logging(level="ERROR", console=False)
     failed: list[str] = []
     started = time.perf_counter()
     with tempfile.TemporaryDirectory(prefix="kestrel-check03a-", ignore_cleanup_errors=True) as tmp:
         SCRATCH = Path(tmp)
-        for name, fn, slow in CHECKS:
+        for name, fn, slow in selected:
             if args.only and name not in args.only:
                 continue
             if slow and args.fast:
