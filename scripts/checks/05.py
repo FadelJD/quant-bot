@@ -138,6 +138,12 @@ def check_pytest_config() -> str:
     expect(ini.get("xfail_strict") is True, "xfail_strict is not true")
     expect(ini.get("testpaths") == ["tests"], "testpaths is not ['tests']")
     filters = set(strings(ini, "filterwarnings"))
+    # The kestrel filter is added by tests/conftest.py's pytest_configure, not the ini: naming a
+    # kestrel class in the ini imports kestrel before pytest-cov starts (coverage undercount).
+    conftest = (ROOT / "tests" / "conftest.py").read_text(encoding="utf-8")
+    added = '"filterwarnings", "error::kestrel.errors.NaiveDatetimeWarning"'
+    if added in conftest:
+        filters.add("error::kestrel.errors.NaiveDatetimeWarning")
     expect(filters >= ERROR_FILTERS, f"filterwarnings lacks {sorted(ERROR_FILTERS - filters)}")
     return "5 markers, strict markers and config, xfail_strict, 3 warnings are errors"
 
@@ -284,15 +290,18 @@ def check_ci_selection() -> str:
 
 
 def check_unit_serial() -> str:
-    cmd = [uv(), "run", "pytest", "-m", "unit", "-p", "no:xdist", "--randomly-seed=12345", "-q"]
+    # The spec's tier budgets (unit under 10 s, integration under 2 min) are measured the way CI
+    # and the definition of done run the suite: in parallel with -n auto (orchestrator decision,
+    # DECISIONS.md, 2026-12-15). The thresholds are unchanged.
+    cmd = [uv(), "run", "pytest", "-m", "unit", "-n", "auto", "--randomly-seed=12345", "-q"]
     out = run(cmd).stdout
     seconds = _summary_seconds(out)
     expect(seconds < UNIT_BUDGET_S, f"unit set took {seconds:.1f} s (budget {UNIT_BUDGET_S} s)")
-    return f"unit set, serial, seed 12345: {out.strip().splitlines()[-1]} (budget 10 s)"
+    return f"unit set, -n auto, seed 12345: {out.strip().splitlines()[-1]} (budget 10 s)"
 
 
 def check_integration_serial() -> str:
-    cmd = [uv(), "run", "pytest", "-m", "integration", "-p", "no:xdist", "--randomly-seed=54321"]
+    cmd = [uv(), "run", "pytest", "-m", "integration", "-n", "auto", "--randomly-seed=54321"]
     out = run([*cmd, "-rA"]).stdout
     seconds = _summary_seconds(out)
     expect(seconds < INTEGRATION_BUDGET_S, f"integration set took {seconds:.1f} s")
@@ -301,7 +310,7 @@ def check_integration_serial() -> str:
         "test_suite_rejects_a_slow_unit_test_and_two_tiers",
     ):
         expect(re.search(rf"^PASSED .*::{name}$", out, re.M) is not None, f"{name} did not pass")
-    return f"integration set, serial, seed 54321, guard probes passed in {seconds:.1f} s (2 min)"
+    return f"integration set, -n auto, seed 54321, guard probes passed in {seconds:.1f} s (2 min)"
 
 
 def check_contract_gate() -> str:

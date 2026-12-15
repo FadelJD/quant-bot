@@ -139,7 +139,8 @@ RANDOM_WALK: dict[int, tuple[str, float, float, str]] = {
     3: ("fail", 0.3158, 0.7364, "fail"),
     4: ("fail", 0.1956, 0.6521, "fail"),
     5: ("fail", 0.5925, 0.8820, "fail"),
-    6: ("caution", 0.9538, 0.9714, "caution"),
+    # Seeds 6 and 18 moved slightly with the risk gross-fit fix (6f3a0ca); verdicts unchanged.
+    6: ("caution", 0.9534, 0.9713, "caution"),  # was 0.9538 / 0.9714
     7: ("caution", 0.8877, 0.9618, "caution"),
     8: ("fail", 0.3106, 0.7329, "fail"),
     9: ("fail", 0.3500, 0.7579, "fail"),
@@ -151,7 +152,7 @@ RANDOM_WALK: dict[int, tuple[str, float, float, str]] = {
     15: ("caution", 0.9099, 0.9661, "caution"),
     16: ("caution", 0.7772, 0.9405, "caution"),
     17: ("fail", 0.3537, 0.7607, "fail"),
-    18: ("caution", 0.6822, 0.9143, "caution"),
+    18: ("caution", 0.6842, 0.9150, "caution"),  # was 0.6822 / 0.9143
     19: ("fail", -0.8278, 0.0489, "fail"),
 }
 

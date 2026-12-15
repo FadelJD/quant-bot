@@ -93,7 +93,7 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 04c | orchestrator | Re-render `docs/img/report_*.png` (old run id) | applied (wave 4 gate) |
 | 04c | 04b `pyproject.toml` | `mypy --strict` fails without the `ai` extra: add `anthropic.*` to the mypy overrides | applied (verified: mypy clean in an environment without `[ai]`) |
 | 04c | orchestrator | Re-run `checks/04c.py` on develop after both merges | done (post-gate after #16: pass) |
-| 05a | orchestrator `tests/conftest.py` / pyproject | `pytest --cov` undercounts `kestrel/errors.py` (69% vs 100%) and `kestrel/__init__.py`: the ini `filterwarnings` entry imports `kestrel.errors` before pytest-cov starts | open (apply after 05a merges; verify with `pytest --cov`) |
+| 05a | orchestrator `tests/conftest.py` / pyproject | `pytest --cov` undercounts `kestrel/errors.py` (69% vs 100%) and `kestrel/__init__.py`: the ini `filterwarnings` entry imports `kestrel.errors` before pytest-cov starts | applied: filter moved to `tests/conftest.py`; `errors.py` and `__init__.py` now read 100% under `pytest --cov` |
 | 05a | 05g | Named test for D29's live half: the live store's config row equals `cfg.portable_dump()` | passed to 05g (sent to the running lane) |
 | 05d | 04b→orchestrator `docs/CONTRACTS.md` | Risk section: buys scaled to fit the gross when a dust sell is dropped; `load_state` refuses a malformed state whole as `ValueError`; non-finite equity raises `DataError` | open (wave 5 gate) |
 | 05d | 05g | A NaN broker equity now stops the live runner at start with `DataError` | noted (05g's tests run against merged develop) |

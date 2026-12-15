@@ -163,7 +163,8 @@ xfail_strict = true
 # Warnings that fail a test (plan 05 quality gate 2): kestrel's own warning, every FutureWarning
 # (pandas' included), and pandas 3's warning for behaviour removed in pandas 4.
 filterwarnings = [
-  "error::kestrel.errors.NaiveDatetimeWarning",
+  # error::kestrel.errors.NaiveDatetimeWarning is added in tests/conftest.py (pytest_configure):
+  # naming a kestrel class here imports kestrel before pytest-cov starts and hides lines from coverage.
   "error::FutureWarning",
   "error::pandas.errors.Pandas4Warning",
 ]

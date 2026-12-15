@@ -68,6 +68,9 @@ settings.register_profile("kestrel", deadline=None, database=None, print_blob=Tr
 def pytest_configure(config: pytest.Config) -> None:
     """Read the contract switch before any test scrubs it, load Hypothesis' profile, guard."""
     config.stash[_CONTRACT_ENABLED] = os.environ.get("KESTREL_INTEGRATION") == "1"
+    # Added here, not in pyproject: an ini filter naming a kestrel class imports kestrel before
+    # pytest-cov starts, so import-time lines of kestrel/errors.py went uncounted.
+    config.addinivalue_line("filterwarnings", "error::kestrel.errors.NaiveDatetimeWarning")
     settings.load_profile("kestrel")
     GUARD.install()
 
