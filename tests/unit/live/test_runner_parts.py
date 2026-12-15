@@ -5,17 +5,20 @@ The cycle itself runs in ``tests/integration/live/``.
 
 from __future__ import annotations
 
+import json
 import signal
 import threading
+import warnings
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import pytest
 
 from kestrel.clock import RealClock, SimClock
+from kestrel.config import RunConfig
 from kestrel.errors import ConfigError
 from kestrel.execution.mock_adapter import BarPriceFeed, MockAdapter
 from kestrel.features.builder import FeatureBuilder
@@ -23,7 +26,15 @@ from kestrel.live.runner import STEPS, LiveRunner, _Cycle, summary_line
 from kestrel.live.state import StateStore
 from kestrel.strategies.base import build_strategy
 from kestrel.types import OrderIntent
-from tests.unit.live.live_rig import START, SYMBOLS, RecordingNotifier, live_config, live_frames
+from tests.unit.live.live_rig import (
+    RUN_ID,
+    START,
+    SYMBOLS,
+    RecordingNotifier,
+    Rig,
+    live_config,
+    live_frames,
+)
 
 D = Decimal
 H = timedelta(hours=1)
@@ -266,3 +277,67 @@ def test_sigterm_is_left_alone_off_the_main_thread() -> None:
     t.start()
     t.join(5)
     assert seen == [before]
+
+
+# --------------------------------------------------------------------------- D29, live half
+
+
+def windows_style(cfg: RunConfig) -> RunConfig:
+    """A copy of ``cfg`` whose path fields hold Windows-style paths, as a Windows load gives."""
+    return cfg.model_copy(
+        update={
+            "data": cfg.data.model_copy(
+                update={
+                    "cache_dir": PureWindowsPath("data\\cache"),
+                    "manifest_path": PureWindowsPath("data\\cache\\manifest.json"),
+                }
+            ),
+            "universe_dir": PureWindowsPath("configs\\universes"),
+            "reports_dir": PureWindowsPath("out\\reports"),
+        }
+    )
+
+
+def test_d29_live_store_config_row_is_portable(tmp_path: Path) -> None:
+    posix = live_config(tmp_path).model_copy(
+        update={
+            "data": live_config(tmp_path).data.model_copy(
+                update={
+                    "cache_dir": Path("data/cache"),
+                    "manifest_path": Path("data/cache/manifest.json"),
+                }
+            ),
+            "universe_dir": Path("configs/universes"),
+            "reports_dir": Path("out/reports"),
+        }
+    )
+    windows = windows_style(posix)
+    rows: dict[str, dict[str, Any]] = {}
+    with warnings.catch_warnings():
+        # pydantic's python-mode serializer notes the PureWindowsPath values it passes through.
+        warnings.filterwarnings("ignore", "Pydantic serializer warnings", UserWarning)
+        expected = {name: c.portable_dump() for name, c in (("posix", posix), ("windows", windows))}
+        assert windows.fingerprint() == posix.fingerprint()  # same config, any platform
+        for name, cfg in (("posix", posix), ("windows", windows)):
+            rig = Rig(tmp_path / name, cfg=cfg, prefill=False)
+            try:
+                rig.runner.start()
+                info = rig.runner.store.run_info(RUN_ID)
+                assert info is not None
+                rows[name] = json.loads(info["config_json"])
+                assert rows[name] == expected[name]
+                assert "\\" not in info["config_json"]
+                assert info["config_fingerprint"] == cfg.fingerprint()
+                rig.restart()  # a restart refreshes the row with the same portable dump
+                again = rig.runner.store.run_info(RUN_ID)
+                assert again is not None and json.loads(again["config_json"]) == expected[name]
+            finally:
+                rig.close()
+    assert rows["windows"]["data"]["cache_dir"] == "data/cache"
+    assert rows["windows"]["data"]["manifest_path"] == "data/cache/manifest.json"
+    assert rows["windows"]["reports_dir"] == "out/reports"
+    assert rows["windows"]["universe_dir"] == "configs/universes"
+    # The live state dir differs per rig folder; everything else is the same config.
+    for row in rows.values():
+        row["live"].pop("state_dir")
+    assert rows["windows"] == rows["posix"]

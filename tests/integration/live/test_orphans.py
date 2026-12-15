@@ -145,3 +145,48 @@ def test_a_stored_order_is_matched_in_the_venues_short_id_form(tmp_path: Path) -
         assert [e["client_order_id"] for e in events] == [cid]  # one event, under the canonical id
     finally:
         rig.close()
+
+
+def test_an_orphan_whose_lookup_fails_is_resolved_at_the_next_cycle(tmp_path: Path) -> None:
+    rig = orphaning_rig(tmp_path, Scenario(latency_seconds=600, fail_calls=["cancel_order"] * 50))
+    try:
+        orphans = until_open_orders(rig)
+        rig.mock.scenario.latency_seconds = 0
+        rig.clock.advance(timedelta(hours=1))
+        rig.mock.scenario.fail_calls = ["get_order"]  # the broker lookup fails at the restart
+        rig.restart()
+        failed = rig.events("orphan_order_failed")
+        assert [e["client_order_id"] for e in failed] == [str(orphans[0]["client_order_id"])]
+        assert len(rig.runner.store.open_orders(RUN_ID)) == 1
+        summary = rig.cycle()[0]  # the first cycle reconciles and looks again
+        assert summary["status"] == "ok"
+        assert rig.runner.store.open_orders(RUN_ID) == []
+        assert store_vs_broker(rig.runner.store, RUN_ID, rig.mock) == []
+    finally:
+        rig.close()
+
+
+def test_a_stored_order_without_a_broker_id_is_reported_and_left(tmp_path: Path) -> None:
+    rig = orphaning_rig(tmp_path, Scenario())
+    try:
+        rig.cycle()
+        cid = client_order_id("sma_cross", "SYN5/USDT", START - timedelta(hours=1), 9)
+        rig.runner.store.record_execution(
+            RUN_ID,
+            orders=[
+                {
+                    "client_order_id": cid,
+                    "order_id": None,  # never acknowledged by the broker
+                    "symbol": "SYN5/USDT",
+                    "side": "buy",
+                    "qty": D(1),
+                    "status": "new",
+                }
+            ],
+        )
+        rig.restart()
+        assert [e["client_order_id"] for e in rig.events("orphan_order_unknown")] == [cid]
+        assert rig.cycle()[0]["status"] == "ok"  # the loop goes on; nothing was sent for it
+        assert not [r for _, r in rig.adapter.requests if r.client_order_id == cid]
+    finally:
+        rig.close()

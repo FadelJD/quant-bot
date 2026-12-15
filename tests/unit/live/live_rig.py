@@ -196,6 +196,26 @@ class HookClock(SimClock):
         super().sleep_until(when)
 
 
+class FastClock:
+    """A wall-clock stand-in whose sleeps return at once.
+
+    Not a ``SimClock``, so ``serve`` treats it as the wall clock: it starts APScheduler for the
+    report jobs and the dead-man thread, and watches the halt flag while it waits.
+    """
+
+    def __init__(self, start: datetime) -> None:
+        self._now = start
+
+    def now(self) -> datetime:
+        return self._now
+
+    def sleep_until(self, when: datetime) -> None:
+        self._now = max(self._now, when)
+
+    def advance(self, delta: timedelta) -> None:
+        self._now = self._now + delta
+
+
 # --------------------------------------------------------------------------- the rig
 
 
@@ -212,7 +232,7 @@ class Rig:
         scenario: Scenario | None = None,
         frames: dict[str, pd.DataFrame] | None = None,
         cfg: RunConfig | None = None,
-        clock: SimClock | None = None,
+        clock: Any = None,
         meta: dict[str, MarketMeta] | None = None,
         prefill: bool = True,
         parity: bool = True,
@@ -225,7 +245,7 @@ class Rig:
         self.clock = clock or SimClock(start)
         self.mock = MockAdapter(
             market=self.cfg.market,
-            clock=self.clock,
+            clock=self.clock,  # the protocol is all the mock needs
             price_feed=CalendarPriceFeed(self.frames, self.cfg.market, self.cfg.timeframe),
             bars=self.frames,
             initial_cash=self.cfg.backtest.initial_cash,
