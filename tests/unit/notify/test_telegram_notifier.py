@@ -80,7 +80,7 @@ def test_telegram_is_console_plus_rate_limited_telegram(kind: str) -> None:
     transport = RecordingTransport()
     clock = SimClock(SIM_START)
     n = build_notifier(
-        NotifyConfig(kind=kind, rate_limit_minutes=5),  # type: ignore[arg-type]
+        NotifyConfig(kind=kind, rate_limit_minutes=5),
         secrets(token=True, chat=f" {OWNER} "),
         transport=transport,
         clock=clock,

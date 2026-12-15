@@ -155,7 +155,7 @@ def test_a_send_that_hangs_times_out_and_counts_as_failed(worker: BackgroundWork
 
 
 def test_retry_delay_doubles_and_honours_retry_after_up_to_the_cap() -> None:
-    t = QueuedTransport(GatedSender(), retry_delay=1.0)  # type: ignore[arg-type]
+    t = QueuedTransport(GatedSender(), retry_delay=1.0)
     plain = RuntimeError("x")
     assert [t._delay(plain, n) for n in (1, 2, 3)] == [1.0, 2.0, 4.0]
 
@@ -218,7 +218,7 @@ def test_sends_after_close_are_dropped_and_counted(worker: BackgroundWorker) -> 
 
 def test_a_transport_without_a_worker_owns_and_stops_its_own() -> None:
     sender = GatedSender(open_gate=True)
-    t = QueuedTransport(sender)  # type: ignore[arg-type]
+    t = QueuedTransport(sender)
     t.send_message("1", "hello")
     assert t.close(WAIT_S) == 0
     assert sender.texts == ["hello"]
@@ -260,22 +260,31 @@ def test_a_consumer_that_died_is_reported_on_close(worker: BackgroundWorker) -> 
 # --------------------------------------------------------------------------- the worker
 
 
+def _thread(w: BackgroundWorker) -> threading.Thread | None:
+    return w.thread
+
+
+def _closed(w: BackgroundWorker) -> bool:
+    return w.closed
+
+
 def test_worker_starts_on_first_use_and_runs_coroutines_on_its_thread() -> None:
     w = BackgroundWorker("lazy")
-    assert w.thread is None and not w.running and not w.closed
+    assert _thread(w) is None and not _closed(w)
     assert not w.in_worker_thread()
 
     async def where() -> tuple[int, bool]:
         return threading.get_ident(), w.in_worker_thread()
 
     ident, inside = w.submit(where).result(WAIT_S)
-    assert inside and w.running and w.thread is not None and ident == w.thread.ident
+    thread = _thread(w)
+    assert inside and thread is not None and thread.is_alive() and ident == thread.ident
     hit = threading.Event()
     w.call_soon(hit.set)
     assert hit.wait(WAIT_S)
     w.close(WAIT_S)
     w.close(WAIT_S)  # idempotent
-    assert w.closed and not w.running
+    assert _closed(w) and not w.running
     with pytest.raises(RuntimeError, match="is closed"):
         w.loop()
 
@@ -330,7 +339,7 @@ def test_loop_errors_are_logged_scrubbed() -> None:
 def test_queued_messages_are_drained_at_interpreter_exit(monkeypatch: pytest.MonkeyPatch) -> None:
     w = BackgroundWorker("exit")
     sender = GatedSender(open_gate=True)
-    t = QueuedTransport(sender, worker=w)  # type: ignore[arg-type]
+    t = QueuedTransport(sender, worker=w)
     monkeypatch.setattr(worker_module, "_LIVE", weakref.WeakSet([t]))
     monkeypatch.setattr(BackgroundWorker, "_shared", w)
     t.send_message("1", "last words")

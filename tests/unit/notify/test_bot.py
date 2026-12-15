@@ -46,16 +46,32 @@ def worker() -> Iterator[BackgroundWorker]:
 
 
 def make_bot(
-    worker: BackgroundWorker, state: FakeState | None = None, **kw: float
+    worker: BackgroundWorker,
+    state: FakeState | None = None,
+    *,
+    error_backoff: float = 0.0,
+    max_backoff: float = 60.0,
 ) -> tuple[TelegramBot, FakeUpdateSource, WaitingTransport, Callbacks]:
     st = state or FakeState()
     cb = Callbacks(st)
     handlers = CommandHandlers(st, allowed_chat_id=OWNER, halt=cb.halt, resume=cb.resume)
     source = FakeUpdateSource()
     transport = WaitingTransport()
-    options = {"poll_timeout": 0.05, "error_backoff": 0.0, **kw}
-    bot = TelegramBot(handlers, transport, source, worker=worker, **options)
+    bot = TelegramBot(
+        handlers,
+        transport,
+        source,
+        worker=worker,
+        poll_timeout=0.05,
+        error_backoff=error_backoff,
+        max_backoff=max_backoff,
+    )
     return bot, source, transport, cb
+
+
+def running(bot: TelegramBot) -> bool:
+    """Read the flag afresh (a local assert would pin its type for the rest of the test)."""
+    return bot.running
 
 
 def test_a_conversation_with_the_owner(worker: BackgroundWorker, tmp_path: Path) -> None:
@@ -64,11 +80,11 @@ def test_a_conversation_with_the_owner(worker: BackgroundWorker, tmp_path: Path)
     state.report.write_text("<html></html>", encoding="utf-8")
     bot, source, transport, cb = make_bot(worker, state)
     bot.start()
-    assert bot.running
+    assert running(bot)
     for text in ("/status", "/halt stop for now", "/report", "/resume stop for now", "/equity"):
         source.push(OWNER, text)
     assert transport.wait_for(5)
-    assert bot.stop(WAIT_S) and not bot.running
+    assert bot.stop(WAIT_S) and not running(bot)
     replies = [m[1] for m in transport.messages]
     assert replies[0].startswith("status\nrun: sma_cross-crypto-paper-mock")
     assert replies[1].startswith("halt set: stop for now")
@@ -140,7 +156,7 @@ def test_a_failing_start_does_not_stop_polling(worker: BackgroundWorker) -> None
 
 
 def test_a_failing_reply_and_a_failing_handler_do_not_stop_the_bot(
-    worker: BackgroundWorker,
+    worker: BackgroundWorker, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     bot, source, transport, _ = make_bot(worker)
     original = transport.send_message
@@ -152,7 +168,7 @@ def test_a_failing_reply_and_a_failing_handler_do_not_stop_the_bot(
             raise ConnectionError("queue gone")
         original(chat_id, text)
 
-    transport.send_message = flaky  # type: ignore[method-assign]
+    monkeypatch.setattr(transport, "send_message", flaky)
     handle_text = bot.handlers.handle_text
 
     def exploding(text: str, sender: str) -> str | tuple[str, Path] | None:
@@ -160,7 +176,7 @@ def test_a_failing_reply_and_a_failing_handler_do_not_stop_the_bot(
             raise RuntimeError("bug")
         return handle_text(text, sender)
 
-    bot.handlers.handle_text = exploding  # type: ignore[method-assign]
+    monkeypatch.setattr(bot.handlers, "handle_text", exploding)
     with capture_logs() as logs:
         bot.start()
         for text in ("/help", "/boom", "/status"):

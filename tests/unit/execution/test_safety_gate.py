@@ -14,6 +14,7 @@ import typing
 from collections.abc import Callable
 from datetime import UTC, datetime
 from decimal import Decimal
+from functools import partial
 from typing import Any
 
 import pytest
@@ -87,6 +88,17 @@ def _ccxt_shapes(url: str) -> list[object]:
     ]
 
 
+def _not_refused(attempt: Callable[[], object], *, why: str = NO_LIVE) -> str | None:
+    """``None`` when ``attempt`` raised ``ConfigError`` saying ``why``; else what happened."""
+    try:
+        attempt()
+    except ConfigError as exc:
+        return None if why in str(exc) else f"ConfigError without {why!r}: {exc}"
+    except Exception as exc:  # noqa: BLE001 - any other outcome is the failure being reported
+        return f"{type(exc).__name__}: {exc}"
+    return "accepted"
+
+
 @pytest.fixture
 def no_trading_client(monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Replace alpaca-py's ``TradingClient`` with one that fails if it is ever constructed."""
@@ -152,16 +164,23 @@ def test_paper_allowlist_is_pinned() -> None:
 # --------------------------------------------------------------------------- the URL rule
 
 
-@pytest.mark.parametrize("url", KNOWN_LIVE_URLS)
-def test_assert_paper_endpoint_refuses_every_known_live_url(url: str) -> None:
-    for provider, exchange in (
-        ("alpaca", None),
-        ("ccxt", None),
-        ("ccxt", "binance"),
-        ("ccxt", "bybit"),
-    ):
-        with pytest.raises(ConfigError, match=NO_LIVE):
-            assert_paper_endpoint(url, provider=provider, exchange=exchange)
+def test_assert_paper_endpoint_refuses_every_known_live_url() -> None:
+    offenders = [
+        f"{url} ({provider}/{exchange}): {problem}"
+        for url in KNOWN_LIVE_URLS
+        for provider, exchange in (
+            ("alpaca", None),
+            ("ccxt", None),
+            ("ccxt", "binance"),
+            ("ccxt", "bybit"),
+        )
+        if (
+            problem := _not_refused(
+                partial(assert_paper_endpoint, url, provider=provider, exchange=exchange)
+            )
+        )
+    ]
+    assert offenders == []
 
 
 def test_assert_paper_endpoint_accepts_only_the_paper_endpoints() -> None:
@@ -199,13 +218,14 @@ def test_a_non_string_endpoint_is_refused(value: object) -> None:
 # --------------------------------------------------------------------------- Alpaca adapter
 
 
-@pytest.mark.parametrize("url", KNOWN_LIVE_URLS)
-def test_alpaca_adapter_refuses_every_known_live_url(
-    url: str, no_trading_client: list[str]
-) -> None:
-    with pytest.raises(ConfigError, match=NO_LIVE):
-        AlpacaAdapter(PLACEHOLDER, PLACEHOLDER, base_url=url)
-    assert no_trading_client == [], "the SDK client was built before the refusal"
+def test_alpaca_adapter_refuses_every_known_live_url(no_trading_client: list[str]) -> None:
+    offenders = [
+        f"{url}: {problem}"
+        for url in KNOWN_LIVE_URLS
+        if (problem := _not_refused(partial(AlpacaAdapter, PLACEHOLDER, PLACEHOLDER, base_url=url)))
+    ]
+    assert offenders == []
+    assert no_trading_client == [], "the SDK client was built before a refusal"
 
 
 @pytest.mark.parametrize("url", ALPACA_LIVE_URLS)
@@ -234,34 +254,52 @@ def test_alpaca_adapter_accepts_the_paper_endpoint() -> None:
 # --------------------------------------------------------------------------- CCXT adapter
 
 
-@pytest.mark.parametrize("url", KNOWN_LIVE_URLS)
-def test_ccxt_adapter_refuses_every_known_live_url(url: str) -> None:
-    for exchange_id in CCXT_SANDBOX_EXCHANGES:
-        for shape in _ccxt_shapes(url):
-            fake = FakeExchange(exchange_id, test_urls=shape)
-            with pytest.raises(ConfigError, match=NO_LIVE):
-                CcxtAdapter(exchange_id, PLACEHOLDER, PLACEHOLDER, exchange=fake)
-            assert fake.calls == [], f"network call before the refusal: {fake.calls}"
-    live_only = LiveOnlyExchange(url)  # any attribute beyond the URL table fails the test
-    with pytest.raises(ConfigError, match=NO_LIVE):
-        CcxtAdapter("binance", PLACEHOLDER, PLACEHOLDER, exchange=live_only)
-    assert live_only.touched == []
+def test_ccxt_adapter_refuses_every_known_live_url() -> None:
+    offenders: list[str] = []
+    for url in KNOWN_LIVE_URLS:
+        for exchange_id in CCXT_SANDBOX_EXCHANGES:
+            for shape in _ccxt_shapes(url):
+                fake = FakeExchange(exchange_id, test_urls=shape)
+                problem = _not_refused(
+                    partial(CcxtAdapter, exchange_id, PLACEHOLDER, PLACEHOLDER, exchange=fake)
+                )
+                if problem or fake.calls:
+                    offenders.append(f"{url} {exchange_id} {shape!r}: {problem or fake.calls}")
+        live_only = LiveOnlyExchange(url)  # any attribute beyond the URL table fails it
+        problem = _not_refused(
+            partial(CcxtAdapter, "binance", PLACEHOLDER, PLACEHOLDER, exchange=live_only)
+        )
+        if problem or live_only.touched:
+            offenders.append(f"{url} (live-only double): {problem or live_only.touched}")
+    assert offenders == []
 
 
-@pytest.mark.parametrize("url", (*KNOWN_DEMO_URLS, *LOOK_ALIKES))
-def test_every_demo_and_look_alike_url_is_refused(url: str, no_trading_client: list[str]) -> None:
+def test_every_demo_and_look_alike_url_is_refused(no_trading_client: list[str]) -> None:
     """Demo hosts and near misses of a paper URL: refused by the rule and by both adapters."""
-    for provider, exchange in (("alpaca", None), ("ccxt", None), ("ccxt", "binance")):
-        with pytest.raises(ConfigError, match=NO_LIVE):
-            assert_paper_endpoint(url, provider=provider, exchange=exchange)
-    with pytest.raises(ConfigError, match=NO_LIVE):
-        AlpacaAdapter(PLACEHOLDER, PLACEHOLDER, base_url=url)
+    offenders: list[str] = []
+    for url in (*KNOWN_DEMO_URLS, *LOOK_ALIKES):
+        attempts: list[tuple[str, Callable[[], object]]] = [
+            (
+                f"{provider}/{exchange}",
+                partial(assert_paper_endpoint, url, provider=provider, exchange=exchange),
+            )
+            for provider, exchange in (("alpaca", None), ("ccxt", None), ("ccxt", "binance"))
+        ]
+        attempts.append(
+            ("AlpacaAdapter", partial(AlpacaAdapter, PLACEHOLDER, PLACEHOLDER, base_url=url))
+        )
+        for label, attempt in attempts:
+            if problem := _not_refused(attempt):
+                offenders.append(f"{url!r} {label}: {problem}")
+        for shape in _ccxt_shapes(url):
+            fake = FakeExchange("binance", test_urls=shape)
+            problem = _not_refused(
+                partial(CcxtAdapter, "binance", PLACEHOLDER, PLACEHOLDER, exchange=fake), why=""
+            )
+            if problem or fake.calls:
+                offenders.append(f"{url!r} CcxtAdapter {shape!r}: {problem or fake.calls}")
+    assert offenders == []
     assert no_trading_client == []
-    for shape in _ccxt_shapes(url):
-        fake = FakeExchange("binance", test_urls=shape)
-        with pytest.raises(ConfigError):
-            CcxtAdapter("binance", PLACEHOLDER, PLACEHOLDER, exchange=fake)
-        assert fake.calls == []
 
 
 @pytest.mark.parametrize("shape", [{}, [], {"public": 42}, {"public": None}, 42, {"a": {"b": 1.5}}])
