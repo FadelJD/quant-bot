@@ -787,7 +787,7 @@ class Backtester:
             equity_curve=curve,
             trades=trades,
             metrics=jsonable(metrics),
-            config=cfg.model_dump(mode="json"),
+            config=cfg.portable_dump(),
             events=jsonable(events),
             regimes=regimes_df,
             features=dict(prep.feats),

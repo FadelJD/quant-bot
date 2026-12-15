@@ -23,9 +23,9 @@ def run_id_for(cfg: RunConfig, strategy_name: str, now: datetime | None = None) 
 
     ``now`` is accepted for backwards compatibility and ignored: run ids hold no wall-clock value.
     """
-    digest = hashlib.sha256(
-        json.dumps(cfg.model_dump(mode="json"), sort_keys=True).encode()
-    ).hexdigest()[:8]
+    digest = hashlib.sha256(json.dumps(cfg.portable_dump(), sort_keys=True).encode()).hexdigest()[
+        :8
+    ]
     window = f"{cfg.backtest.start:%Y%m%d}-{cfg.backtest.end:%Y%m%d}"
     return f"{strategy_name}-{cfg.market}-{window}-{digest}"
 
