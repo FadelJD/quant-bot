@@ -30,6 +30,7 @@ Done-when lines and the checks that cover them:
   ``usage-by-model`` (03e).
 - Plan items 1 to 13 beyond the above: ``error-policy``, ``stale-data``, ``reconcile-drift``,
   ``risk-halts``.
+- The handoff note names the check closing each defect: ``handoff``.
 - Static checks: ``ruff-check``, ``ruff-format``, ``mypy`` (whole tree), ``lint-imports``.
 """
 
@@ -1601,6 +1602,34 @@ def check_usage_by_model() -> str:
     return "llm_usage_by_model_since: model -> (input, output) tokens since a time"
 
 
+def check_handoff() -> str:
+    text = (ROOT / "docs" / "handoff" / "03b.md").read_text(encoding="utf-8")
+    headings = (
+        "Summary line (goes to BUILD_LOG):",
+        "Done",
+        "Not done and why",
+        "Defects closed",
+        "Contract changes",
+        "Dependency requests",
+        "Owner decisions",
+        "Smoke gate",
+        "Requests for other owners",
+        "Decisions",
+    )
+    missing = [h for h in headings if h not in text]
+    expect(not missing, f"docs/handoff/03b.md lacks {missing}")
+    for defect, check in (
+        ("D06", "open-modes"),
+        ("D12", "telegram-wiring"),
+        ("D13", "external-halt"),
+        ("D17", "scheduling"),
+        ("D21", "data-layer"),
+        ("D22", "decimal-boundary"),
+    ):
+        expect(defect in text and check in text, f"handoff does not tie {defect} to {check}")
+    return "docs/handoff/03b.md has the template headings and names the check for each defect"
+
+
 # --------------------------------------------------------------------------- static
 
 
@@ -1680,6 +1709,7 @@ CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("log-context", check_log_context, False),
     ("state-restore", check_state_restore, False),
     ("usage-by-model", check_usage_by_model, False),
+    ("handoff", check_handoff, False),
     ("ruff-check", check_ruff, True),
     ("ruff-format", check_format, True),
     ("mypy", check_mypy, True),
