@@ -168,6 +168,34 @@ class RecordingAdapter:
         return getattr(self.inner, item)
 
 
+# --------------------------------------------------------------------------- clocks
+
+
+class HookClock(SimClock):
+    """A ``SimClock`` that runs callbacks when simulated time first reaches given instants.
+
+    The loop sleeps through the clock between bars, so a hook models something that happens
+    while the loop waits: ``kestrel halt`` from another terminal, a Telegram message, an outage.
+    """
+
+    def __init__(self, start: datetime) -> None:
+        super().__init__(start)
+        self._hooks: list[tuple[datetime, Callable[[], None]]] = []
+        self.sleeps: list[datetime] = []
+
+    def at(self, when: datetime, fn: Callable[[], None]) -> None:
+        self._hooks.append((when, fn))
+        self._hooks.sort(key=lambda h: h[0])
+
+    def sleep_until(self, when: datetime) -> None:
+        self.sleeps.append(when)
+        while self._hooks and self._hooks[0][0] <= when:
+            at, fn = self._hooks.pop(0)
+            super().sleep_until(at)
+            fn()
+        super().sleep_until(when)
+
+
 # --------------------------------------------------------------------------- the rig
 
 
