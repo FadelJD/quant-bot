@@ -110,19 +110,29 @@ def _opts(ctx: object) -> _Options:
     return obj if isinstance(obj, _Options) else _Options()
 
 
+def _print_version(value: bool) -> None:
+    """``--version``: eager, so it works without a command (``no_args_is_help`` would stop it)."""
+    if value:
+        console.print(f"kestrel {__version__}", markup=False)
+        raise typer.Exit()
+
+
 @app.callback()
 def _root(
     ctx: typer.Context,
-    version: bool = typer.Option(False, "--version", help="Print the version and exit."),
+    version: bool = typer.Option(
+        False,
+        "--version",
+        help="Print the version and exit.",
+        is_eager=True,
+        callback=_print_version,
+    ),
     debug: bool = typer.Option(
         False, "--debug", help="Debug logs, and a traceback on errors (they never show secrets)."
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show INFO logs on stderr."),
     quiet: bool = typer.Option(False, "--quiet", "-q", help="Show only warnings on stderr."),
 ) -> None:
-    if version:
-        console.print(f"kestrel {__version__}", markup=False)
-        raise typer.Exit()
     ctx.obj = _Options(debug=debug, verbose=verbose, quiet=quiet)
 
 
