@@ -146,26 +146,44 @@ module = [
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
+# Owned by plan 05 (with [tool.coverage.*]). tests/README.md explains the tiers and the guards that
+# tests/conftest.py applies to every test (socket guard, scrubbed environment, own working folder).
 [tool.pytest.ini_options]
+minversion = "9.0"
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -p no:cacheprovider"
+addopts = "-ra --strict-markers --strict-config -p no:cacheprovider"
 markers = [
-  "unit: fast tests, no network, no disk beyond tmp_path (default)",
-  "integration: mock adapters and SimClock, may take up to two minutes",
-  "contract: real paper endpoints; only with KESTREL_INTEGRATION=1, never in CI",
-  "slow: long-running tests",
-  "benchmark: performance tests",
+  "unit: fast and isolated; default tier outside tests/integration/ (whole set under 10 s)",
+  "integration: mock adapters, SimClock, in-process CLI; default in tests/integration/ (2 min)",
+  "contract: real paper endpoints; skipped unless KESTREL_INTEGRATION=1; never in CI",
+  "slow: a long test within the integration, contract or benchmark tier (never unit)",
+  "benchmark: performance; pytest -m benchmark --benchmark-only (not in unit or integration)",
 ]
+xfail_strict = true
+# Warnings that fail a test (plan 05 quality gate 2): kestrel's own warning, every FutureWarning
+# (pandas' included), and pandas 3's warning for behaviour removed in pandas 4.
 filterwarnings = [
   "error::kestrel.errors.NaiveDatetimeWarning",
+  "error::FutureWarning",
+  "error::pandas.errors.Pandas4Warning",
 ]
 
+# ---------------------------------------------------------------- coverage
+# CI turns the gates on after wave 5 (85% overall, 100% on backtest/, risk/, validation/).
 [tool.coverage.run]
 source = ["src/kestrel"]
 branch = true
 
 [tool.coverage.report]
-exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "\\.\\.\\.$", "raise NotImplementedError"]
+# Every exclusion has a reason (brief); scripts/checks/05.py enforces both rules below.
+exclude_lines = [
+  # A line marked "# pragma: no cover - <reason>"; a pragma without a reason fails the check.
+  "pragma: no cover",
+  # Imports only the type checker reads; they never run.
+  "if TYPE_CHECKING:",
+  # The bare "..." body of a Protocol method, never executed; the check fails any other one.
+  '^\s*\.\.\.\s*$',
+]
 show_missing = true
 
 # ---------------------------------------------------------------- import-linter
