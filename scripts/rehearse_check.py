@@ -2,9 +2,10 @@
 
 Runs ``LiveRunner`` on ``SimClock`` + ``MockAdapter`` over synthetic bars, with a temporary state
 store and the null notifier, for ``sma_cross`` and ``boll_revert`` (the packaged quickstart config
-with each strategy's own parameters), on daily bars (7 cycles) and hourly bars (168 cycles). This
-is the canary for the live loop until plan 03b's ``LiveRunner.rehearse`` and plan 04a's
-``kestrel run --rehearse 7d`` exist.
+with each strategy's own parameters), on daily bars (8 cycles) and hourly bars (169 cycles: the
+window includes both boundary bars). Bars come through the data layer with ``purpose="live"``,
+from the script's own temporary cache, so nothing is written into the checkout. Plan 03b's
+``LiveRunner.rehearse`` exists; plan 04a's ``kestrel run --rehearse 7d`` wraps it.
 
 Exits non-zero when:
 
@@ -121,7 +122,7 @@ def rehearse(strategy: str, days: int, timeframe: str, workdir: Path) -> tuple[b
         cache_dir=workdir / "cache",
         manifest_path=workdir / "manifest.json",
     )
-    service = DataService.from_config(data_cfg, cfg.market, root=workdir)
+    service = DataService.from_config(data_cfg, cfg.market, root=workdir, purpose="live")
     frames = service.get_universe_bars(
         universe.symbols,
         cfg.timeframe,
@@ -151,6 +152,7 @@ def rehearse(strategy: str, days: int, timeframe: str, workdir: Path) -> tuple[b
         run_id=run_id,
         history_bars=history_bars,
         reports_dir=workdir / "reports",
+        data=service,
     )
     statuses: Counter[str] = Counter()
     problems: list[str] = []
