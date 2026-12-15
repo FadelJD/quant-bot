@@ -4,15 +4,15 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (wave 4 closed; wave 5 started with 05-setup)
+Last updated: 2026-12-15 (05-setup merged as PR #19; lanes 05a to 05h running)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
 | Wave | 5 |
-| Plan | 05 tests: 05-setup alone, then lanes 05a to 05h in parallel |
-| Branch | `feat/05_setup` (then `feat/05a_...` to `feat/05h_...`), `develop` (integration) |
+| Plan | 05a to 05h test lanes in parallel (05-setup merged) |
+| Branch | `feat/05a_tests_data_config`, `feat/05b_tests_features_strategies`, `feat/05c_tests_backtest`, `feat/05d_tests_risk`, `feat/05e_tests_validation`, `feat/05f_tests_execution_notify`, `feat/05g_tests_live`, `feat/05h_tests_cli_e2e` |
 | Next command | See "Resume steps" below. |
 
 ## Branch map
@@ -50,7 +50,7 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 4 | 04a CLI | `feat/04a_cli_wiring` | #14 | merged; checks/04a green on develop |
 | 4 | 04b packaging | `feat/04b_packaging_ci` | #15 | merged; checks/04b green on develop |
 | 4 | 04c docs | `feat/04c_docs` | #16 | merged; checks/04c green on develop |
-| 5 | 05 tests | `feat/05_setup`, then `feat/05a` to `feat/05h` | - | 05-setup lane running |
+| 5 | 05 tests | 05-setup `feat/05_setup` (#19, merged); lanes `feat/05a` to `feat/05h` | #19 | 05-setup merged; eight lanes running |
 | 6 | 06 release-ready | `feat/06_release_ready` | - | not started |
 
 ## Parked
