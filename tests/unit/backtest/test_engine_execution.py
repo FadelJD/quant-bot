@@ -397,6 +397,35 @@ def test_order_filling_on_a_symbols_first_bar_has_no_previous_volume() -> None:
     )
 
 
+# --------------------------------------------------------------------------- round trips (D03)
+
+
+def test_d03_backtest_hit_rate_is_per_fifo_round_trip() -> None:
+    # Prices: 100 (bars 0-5), 110 (6-10), 120 (11-15), 90 (16-). Buy 0.5 at 100, top up to 0.8
+    # at 110, cut to 0.2 at 120 (sells all of the first lot and part of the second), exit at 90.
+    closes = [100.0] * 6 + [110.0] * 5 + [120.0] * 5 + [90.0] * 4
+    frames = {A: series_frame(closes)}
+    plan = {1: {A: 0.5}, 5: {A: 0.8}, 10: {A: 0.2}, 15: {}}
+    res = Backtester(
+        bt_config(risk={"rebalance_band": 0.02}), Scripted(hold_or(plan)), frames
+    ).run()
+    t, rt, m = res.trades, res.round_trips, res.metrics
+    assert list(t["side"]) == ["buy", "buy", "sell", "sell"]
+    lot1, lot2, cut = t["qty"].iloc[0], t["qty"].iloc[1], t["qty"].iloc[2]
+    assert lot1 < cut < lot1 + lot2
+    # FIFO: lot 1 at 100 -> 120 (win), part of lot 2 at 110 -> 120 (win), the rest -> 90 (loss).
+    assert list(rt["qty"]) == pytest.approx([lot1, cut - lot1, lot1 + lot2 - cut], rel=1e-12)
+    assert [p > 0 for p in rt["pnl"]] == [True, True, False]
+    assert (m["n_trades"], m["n_round_trips"]) == (4, 3)
+    assert m["hit_rate"] == pytest.approx(2 / 3, rel=1e-12)
+    wins, loss = rt["pnl"].iloc[0] + rt["pnl"].iloc[1], rt["pnl"].iloc[2]
+    assert m["profit_factor"] == pytest.approx(wins / -loss, rel=1e-12)
+    assert m["avg_loss"] == pytest.approx(loss, rel=1e-12)
+    # Per sell fill (the defect) the same run scores 1 win in 2.
+    sells = t[t["side"] == "sell"]["realised_pnl"]
+    assert [p > 0 for p in sells] == [True, False]
+
+
 # --------------------------------------------------------------------------- reasons, limits
 
 
