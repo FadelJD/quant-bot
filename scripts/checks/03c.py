@@ -506,10 +506,16 @@ def check_no_verdict() -> str:
     expect("0badc0de" in str(payload["validation_note"]), "metrics.json validation_note")
     wrong_strategy = {**rekeyed(res), "strategy": "boll_revert"}
     expect('class="banner none"' in render(res, validation=wrong_strategy), "strategy mismatch")
-    same_config = {**example_doc(), "run_id": "validation-run-elsewhere"}
+    # A verdict from another run with this run's config fingerprint must attach. The fingerprint
+    # is taken from the run itself: the example JSON's stored value goes stale whenever a config
+    # field is added, and that is not what this check is about.
+    same_config = {
+        **example_doc(),
+        "run_id": "validation-run-elsewhere",
+        "config_fingerprint": export.config_fingerprint_of(res),
+    }
     expect(
-        export.config_fingerprint_of(res) == same_config["config_fingerprint"]
-        and 'class="banner fail"' in render(res, validation=same_config),
+        'class="banner fail"' in render(res, validation=same_config),
         "a verdict for the same config fingerprint was not attached",
     )
     good = render(res, validation=rekeyed(res))
