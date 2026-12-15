@@ -1,0 +1,19 @@
+# End-to-end golden run (plan 05 lane F, tests/integration/e2e/): sma_cross on the five committed
+# crypto fixtures, 2024-01-01 to 2025-12-31, daily. Every path is relative to the project folder,
+# so the run id, the config fingerprint and metrics.json are the same on every machine.
+market: crypto
+timeframe: 1d
+universe: fixtures_crypto_5
+data:
+  source: fixtures
+  fixtures_dir: fixtures
+strategy:
+  name: sma_cross
+  params: { fast: 10, slow: 30 }
+risk:
+  max_weight_per_symbol: 0.25
+backtest:
+  start: 2024-01-01
+  end: 2025-12-31
+  initial_cash: 100000
+display_tz: Asia/Bangkok

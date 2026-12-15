@@ -26,6 +26,7 @@ import os
 import platform
 import re
 import shutil
+import sqlite3
 import sys
 import tempfile
 from collections.abc import Callable, Mapping, Sequence
@@ -2362,7 +2363,7 @@ def _state_health(state_dir: Path) -> dict[str, Any]:
         return {"db": db.as_posix(), "state": "none (created by the first `kestrel run`)"}
     try:
         store = store_at(state_dir, mode="readonly")
-    except KestrelError as exc:
+    except (KestrelError, sqlite3.DatabaseError) as exc:
         return {"db": db.as_posix(), "state": f"unusable: {exc}"}
     try:
         halt_row = store.get_halt()
@@ -2386,7 +2387,7 @@ def _spend(cfg: RunConfig | None, state_dir: Path, clock: Clock) -> dict[str, An
     if state_db(state_dir).exists():
         try:
             store = store_at(state_dir, mode="readonly")
-        except KestrelError:
+        except (KestrelError, sqlite3.DatabaseError):
             store = None
     try:
         est = estimate_monthly_spend(llm, store, now=clock.now())
