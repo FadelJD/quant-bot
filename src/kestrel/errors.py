@@ -149,4 +149,4 @@ def raise_if_region_blocked(exc: BaseException, provider: str) -> None:
         RegionBlockedError: If :func:`is_region_block` says so, chained from ``exc``.
     """
     if is_region_block(exc):
-        raise RegionBlockedError(provider, str(exc)) from exc
+        raise RegionBlockedError(provider, _safe_text(exc)) from exc
