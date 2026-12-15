@@ -65,13 +65,13 @@ from kestrel.data.calendar import MarketCalendar, calendar_for, expected_bars, l
 from kestrel.data.schema import FILLED_COLUMN, attach_meta, strip_internal
 from kestrel.data.service import DataService
 from kestrel.errors import AdapterError, ConfigError, DataError, KestrelError
-from kestrel.execution.mock_adapter import BarPriceFeed, MockAdapter, Scenario
+from kestrel.execution.mock_adapter import MockAdapter, Scenario
 from kestrel.execution.money import to_decimal, to_float
 from kestrel.execution.protocol import MarketAdapter, Order, OrderRequest
 from kestrel.execution.safety import client_order_id, client_order_id_matches
 from kestrel.features.builder import FeatureBuilder
 from kestrel.ledger import provenance
-from kestrel.live.feed import FrameSource
+from kestrel.live.feed import CalendarPriceFeed, FrameSource
 from kestrel.live.heartbeat import DeadManSwitch, write_heartbeat
 from kestrel.live.kill_switch import KillSwitch, request_halt, resume_halt
 from kestrel.live.lock import InstanceLock
@@ -1421,11 +1421,11 @@ class LiveRunner:
     ) -> dict[str, Any]:
         """Replay the paper loop on ``SimClock`` + ``MockAdapter``; never touches a broker.
 
-        The mock broker fills at the close of the last closed bar of ``frames``
-        (:class:`~kestrel.execution.mock_adapter.BarPriceFeed`); the loop reads the same frames
-        through ``DataService`` (an in-memory source and a temporary cache); the state store,
-        heartbeat and reports live in a temporary folder; alerts go to the console. The
-        adapter kind and notifier of ``cfg`` are ignored.
+        The mock broker fills at the close of the last closed bar of ``frames`` (close times from
+        the market calendar, :class:`~kestrel.live.feed.CalendarPriceFeed`); the loop reads the
+        same frames through ``DataService`` (an in-memory source and a temporary cache); the
+        state store, heartbeat and reports live in a temporary folder; alerts go to the console.
+        The adapter kind and notifier of ``cfg`` are ignored.
 
         Args:
             cfg: Run config (strategy, risk, timeframe, live timings).
@@ -1475,7 +1475,7 @@ class LiveRunner:
             adapter = MockAdapter(
                 market=cfg.market,
                 clock=clock,
-                price_feed=BarPriceFeed(frames, bar_seconds=cfg.bar_seconds),
+                price_feed=CalendarPriceFeed(frames, cfg.market, cfg.timeframe),
                 bars=dict(frames),
                 initial_cash=cfg.backtest.initial_cash,
                 scenario=scen,

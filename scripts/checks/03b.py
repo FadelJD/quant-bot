@@ -14,7 +14,7 @@ Done-when lines and the checks that cover them:
 - A 7-day rehearsal for ``sma_cross`` and ``boll_revert`` completes with zero unhandled
   exceptions and every local order matching the mock broker's record: ``rehearse-7d``
   (``rehearse-never-real`` proves a paper config with ``adapter.kind: ccxt`` still only touches
-  the mock).
+  the mock; ``rehearse-equities`` runs daily equities on the NYSE calendar).
 - Killing the rehearsal mid-cycle (hook) and restarting gives consistent state and no replay:
   ``crash-restart`` (every crash point, including inside the persist transaction) and
   ``persist-atomic``.
@@ -337,6 +337,35 @@ def check_rehearse_7d() -> str:
         lines.append(f"{summary_line(summary)} [{time.perf_counter() - started:.1f}s]")
     print("    " + "\n    ".join(lines))
     return "sma_cross and boll_revert: 7 simulated days each, no exception, books and orders match"
+
+
+def check_rehearse_equities() -> str:
+    """Daily equities on the NYSE calendar: sessions only, early close, holiday skipped."""
+    root = SCRATCH / "synthetic-eq"
+    svc = DataService.from_config(
+        DataConfig(source="synthetic", cache_dir=root / "cache", manifest_path=root / "m.json"),
+        "equities",
+        root=root,
+    )
+    start = datetime(2025, 6, 30, tzinfo=UTC)
+    frames = svc.get_universe_bars(
+        ["AAA", "BBB", "CCC", "DDD"],
+        "1d",
+        start - timedelta(days=900),
+        start + timedelta(days=20),
+        now=start + timedelta(days=30),
+    )
+    cfg = config("1d")
+    cfg.market = "equities"
+    summary = LiveRunner.rehearse(
+        cfg, start=start, duration=timedelta(days=14), frames=frames, notifier=RecordingNotifier()
+    )
+    expect(summary["cycles"] == 9, f"{summary['cycles']} cycles for 9 NYSE sessions")
+    expect(set(summary["statuses"]) == {"ok"}, f"{summary['statuses']}")
+    expect(summary["positions_match"] and summary["orders_match"], summary["problems"])
+    return (
+        f"2 weeks of daily equities: 9 sessions (4 July skipped), {summary['orders']} orders, match"
+    )
 
 
 def check_rehearse_never_real() -> str:
@@ -703,16 +732,23 @@ def check_resume() -> str:
 def check_halt_between_bars() -> str:
     rig = Rig("between")
     try:
+        expect(rig.runner.halt_watch_s is None, "SimClock runner watches the wall clock")
         rig.until_positions()
         other = StateStore.open_existing(rig.db)
-        rig.clock.advance(timedelta(minutes=20))
         request_halt(other, "urgent", rig.clock.now())
-        expect(rig.runner.check_halt_now(), "no flatten between bars")
+        # The loop's wait for the next bar, sliced every 10 minutes, sees the flag.
+        rig.runner.halt_watch_s = 600.0
+        nxt = rig.runner.next_cycle_time(rig.clock.now())
+        n_req = len(rig.adapter.requests)
+        rig.runner._wait_until(nxt)
+        sold_at = [t for t, _ in rig.adapter.requests[n_req:]]
+        expect(sold_at and max(sold_at) <= rig.clock.now() - timedelta(minutes=30), f"{sold_at}")
         expect(not rig.broker() and not rig.runner.book, "positions left")
         expect(not rig.runner.check_halt_now(), "flattened twice for one halt")
+        events = raw(rig.db, "SELECT COUNT(*) FROM events WHERE type='halt_between_bars'")[0][0]
+        expect(events == 1, f"{events} halt_between_bars events")
         summary = rig.cycle()[0]
         expect(summary["status"] == "halted" and not rig.consistent(), rig.consistent())
-        expect(rig.runner.halt_watch_s is None, "SimClock runner watches the wall clock")
         real = LiveRunner(
             rig.cfg,
             strategy=rig.runner.strategy,
@@ -1618,6 +1654,7 @@ def check_lint_imports() -> str:
 
 CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("rehearse-7d", check_rehearse_7d, False),
+    ("rehearse-equities", check_rehearse_equities, False),
     ("rehearse-never-real", check_rehearse_never_real, False),
     ("crash-restart", check_crash_restart, False),
     ("persist-atomic", check_persist_atomic, False),

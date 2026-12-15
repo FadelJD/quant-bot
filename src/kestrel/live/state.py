@@ -289,7 +289,7 @@ class StateStore:
                 "`kestrel run` (nothing was created now)"
             )
         if self.readonly and not memory:
-            uri = f"file:{self.path.resolve().as_posix()}?mode=ro"
+            uri = f"{self.path.resolve().as_uri()}?mode=ro"
             self._conn = sqlite3.connect(
                 uri, uri=True, isolation_level=None, check_same_thread=False
             )
