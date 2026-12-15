@@ -13,9 +13,9 @@
 //   node scripts/screenshot_report.mjs path/to/report.html --out-dir docs/img   # also screenshots
 //
 // Prints one JSON line with the measurements; exits 1 when a check fails, 2 when Playwright is
-// not installed. Screenshots: report_mobile.png (top of the page through the equity chart) and
-// report_verdict.png (title, verdict banner and notices), both 375 px wide; the verdict image at
-// device scale 2, the long mobile image at CSS scale to keep it small.
+// not installed. Screenshots: report_mobile.png (top of the page through the equity chart and its
+// caption) and report_verdict.png (title, verdict banner and notices), both 375 px wide; the
+// verdict image at device scale 2, the long mobile image at CSS scale to keep it small.
 // `uv run python scripts/checks/03c.py --screenshots` renders the demo report and calls this.
 
 import { execSync } from "node:child_process";
@@ -118,9 +118,11 @@ async function main() {
       const box = await page.evaluate(() => {
         const chart = document.querySelector("#kestrel-chart-equity");
         const notices = document.querySelectorAll("main > .notice");
-        const lastTop = notices.length ? notices[notices.length - 1] : document.querySelector("#verdict");
+        const verdictBox = document.querySelector("#verdict");
+        const lastTop = notices.length ? notices[notices.length - 1] : verdictBox;
         const r = lastTop.getBoundingClientRect();
-        const c = chart ? chart.getBoundingClientRect() : r;
+        const caption = chart ? chart.nextElementSibling : null;
+        const c = (caption || chart || lastTop).getBoundingClientRect();
         return { verdictBottom: r.bottom + window.scrollY, chartBottom: c.bottom + window.scrollY };
       });
       const verdict = path.join(outDir, "report_verdict.png");
@@ -132,7 +134,7 @@ async function main() {
       const mobile = path.join(outDir, "report_mobile.png");
       await page.screenshot({
         path: mobile,
-        clip: { x: 0, y: 0, width: WIDTH, height: Math.ceil(box.chartBottom + 40) },
+        clip: { x: 0, y: 0, width: WIDTH, height: Math.ceil(box.chartBottom + 16) },
         fullPage: true,
         scale: "css",
       });
@@ -153,11 +155,13 @@ async function main() {
   if (summary.widestChart > summary.viewportWidth) {
     failures.push(`a chart is wider than the screen: ${summary.widestChart}px`);
   }
-  if (summary.firstSection !== "verdict" || !/^Validation verdict/.test(summary.verdictText || "")) {
+  const verdictFirst = summary.firstSection === "verdict";
+  if (!verdictFirst || !/^Validation verdict/.test(summary.verdictText || "")) {
     failures.push(`verdict banner is not first: ${summary.firstSection} ${summary.verdictText}`);
   }
   const ok = failures.length === 0;
-  console.log(JSON.stringify({ ok, file, blocked, errors, failures, screenshots: shots, ...summary }));
+  const report = { ok, file, blocked, errors, failures, screenshots: shots, ...summary };
+  console.log(JSON.stringify(report));
   return ok ? 0 : 1;
 }
 
