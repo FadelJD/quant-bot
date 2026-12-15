@@ -200,7 +200,11 @@ def check_safety_gate_covers_both_adapters() -> str:
 
 
 def check_fix_commits() -> str:
-    log = run(["git", "log", "origin/develop..HEAD", "--format=%h%x09%s", "--", "src"]).stdout
+    # Merge commits are left out: a merge of develop into the branch (as the orchestrator's gate
+    # makes) carries other lanes' reviewed source changes, not this lane's own.
+    log = run(
+        ["git", "log", "--no-merges", "origin/develop..HEAD", "--format=%h%x09%s", "--", "src"]
+    ).stdout
     commits = [line.split("\t", 1) for line in log.strip().splitlines() if line.strip()]
     tests_text = "\n".join(p.read_text(encoding="utf-8") for p in owned_test_files())
     bad: list[str] = []
