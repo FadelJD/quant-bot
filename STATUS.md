@@ -4,15 +4,15 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (develop's Windows 3.12 leg red until PR #18 (D29) merges; then PR #17 (D28); then wave 4 gate)
+Last updated: 2026-12-15 (wave 4 closed; wave 5 started with 05-setup)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 4 |
-| Plan | 04b and 04c in parallel (04a merged) |
-| Branch | `feat/04b_packaging_ci`, `feat/04c_docs` (lanes), `develop` (integration) |
+| Wave | 5 |
+| Plan | 05 tests: 05-setup alone, then lanes 05a to 05h in parallel |
+| Branch | `feat/05_setup` (then `feat/05a_...` to `feat/05h_...`), `develop` (integration) |
 | Next command | See "Resume steps" below. |
 
 ## Branch map
@@ -50,7 +50,7 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 4 | 04a CLI | `feat/04a_cli_wiring` | #14 | merged; checks/04a green on develop |
 | 4 | 04b packaging | `feat/04b_packaging_ci` | #15 | merged; checks/04b green on develop |
 | 4 | 04c docs | `feat/04c_docs` | #16 | merged; checks/04c green on develop |
-| 5 | 05 tests | `feat/05_tests` (may split by package) | - | not started |
+| 5 | 05 tests | `feat/05_setup`, then `feat/05a` to `feat/05h` | - | 05-setup lane running |
 | 6 | 06 release-ready | `feat/06_release_ready` | - | not started |
 
 ## Parked
@@ -66,20 +66,20 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 ## Resume steps (in order)
 
-Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (includes a Python 3.11
-type check), `docs/orchestration/open_pr.sh <plan> <branch> "<title>"`,
+Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (secrets scan and a Python
+3.11 type check included), `docs/orchestration/open_pr.sh <plan> <branch> "<title>"`,
 `docs/orchestration/ci_wait.sh <pr | sha:COMMIT>`. Never pipe a gate or CI wait without
-`set -o pipefail`: read their exit codes. Set `KESTREL_SCRATCH` to a scratch folder. Requests:
+`set -o pipefail`. Set `KESTREL_SCRATCH` to a scratch folder. Requests:
 `docs/orchestration/requests.md`.
 
-1. 04a runs from `docs/orchestration/lane_brief_template.md` plus its section of
-   `docs/orchestration/wave4_lane_notes.md`. If `origin/feat/04a_cli_wiring` lacks a complete
-   `docs/handoff/04a.md`, relaunch it with the same brief, told to continue from its branch.
-2. When 04a reports: gate, PR, CI (exit 0), merge, post gate. Then launch 04b and 04c in parallel
-   with their sections of the wave 4 notes.
-3. Merge 04b, then 04c; apply 04c's CI request after 04b merges; re-run all
-   `scripts/checks/*.py`; close wave 4; then plan 05 (tests, may split by package; source fixes
-   through the orchestrator one at a time), then 06 (release-ready, no tag, no release).
+1. Wave 5 per `docs/orchestration/wave5_lane_notes.md`: 05-setup alone first (shared fixtures,
+   pytest and coverage config, coverage-exclusion reasons), then lanes 05a to 05h in parallel.
+   A lane whose branch lacks a complete `docs/handoff/05<x>.md` is relaunched from its branch.
+2. Merge test PRs one at a time; review every `fix(src):` commit on its own before merging.
+3. After wave 5: turn on pytest (85%), the 100% gate on backtest/risk/validation and the benchmark
+   job in `ci.yml`; run the full definition of done (docs/BRIEF.md) on develop.
+4. Plan 06: release-ready (no tag, no release, no publish), the final PR from develop into main
+   left open, then a fresh subagent re-checks everything from a clone of develop.
 
 ## Denied actions
 
@@ -105,4 +105,6 @@ Closed, each with the check that fails if it returns (see the handoff notes):
 
 - 04b: D15 (Docker half; CI's docker job builds the image).
 
-Open: D28 (`xs_rank` deep copy and the audit recorder; fix in PR #17), D29 (Windows paths in run ids; fix in PR #18). Named tests for both in wave 5. Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.
+- Orchestrator: D28 (PR #17), D29 (PR #18).
+
+All D01 to D29 are fixed and proved by check scripts. Wave 5 writes each one's named test (mapping in `docs/orchestration/wave5_lane_notes.md`). Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.

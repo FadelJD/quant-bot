@@ -50,3 +50,27 @@ Each lane:
 - Measures its own coverage with `uv run pytest tests/unit/<area> tests/integration/<area> --cov=src/kestrel/<pkg> --cov-report=term-missing`.
 - Commits `scripts/checks/05<x>.py` (runs its tests and its coverage target) and
   `docs/handoff/05<x>.md`.
+
+## Defect -> named test (brief: a defect is closed only when a named test or check would fail if it came back)
+
+Every lane writes one test per defect below, named `test_dNN_<short_description>`, asserting the
+spec's behaviour, and lists `DNN -> tests/...::test_name` in its handoff note. The checks in
+`scripts/checks/` already prove each fix; the test makes it permanent in the suite.
+
+| Lane | Defects |
+| --- | --- |
+| `05a` | D20 (equities gaps vs the NYSE calendar), D23 (partition rewrite and crash safety), D29 (same config, same run id and config dump with Windows-style paths), and the `round_qty` relative-tolerance fix (no lot lost at 500.0, never rounds up) |
+| `05b` | D28 strategy half (`xs_rank` deep-copies after construction and after training) |
+| `05c` | D03 (round-trip hit rate), D05 engine half (one feature build for many windows), D18 (per-symbol warm-up), D19 (previous-bar volume for fills) |
+| `05d` | D02 (no-trade band), D07 (start-of-day equity) |
+| `05e` | D05 validation half (one backtester per parameter set), D24 validation half (payload hash ignores `generated_at`), D28 audit half (the recorder clears on restore; `xs_rank` passes the audit) |
+| `05f` | D11 (CCXT quote timestamp in UTC), D22 adapter half (Decimal boundary), D12 notifier half (non-blocking sends) |
+| `05g` | D06 (read commands never create a database), D12 wiring half, D13 (external halt flattens), D17 (one scheduling path), D21 (live bars through the data layer), D22 runner half |
+| `05h` | D01 (report under 5 MB), D04 (`--strategy` picks its own params), D08 (templates in the wheel), D09 (`report --run-id` regenerates), D10 (`data check` reads the real config), D24 report half (byte-identical renders), D25 (mock feed does not refetch), D26 (`--json` is one document) |
+
+Closed by CI gates or check scripts rather than tests (no test needed): D14 (lint and types gate),
+D15 (lock, secrets baseline, Docker build job), D16 (docs check), D27 (locked install gate).
+
+## After wave 5 (orchestrator)
+Turn on in `ci.yml`: pytest with `--cov-fail-under=85`, the 100% gate on `backtest/`, `risk/`,
+`validation/`, and the benchmark job (all present and non-blocking today). A gate once on stays on.

@@ -34,3 +34,13 @@ Decisions and actions that are the owner's to make. The agent continued with the
 - [ ] OpenAI (optional AI provider): the request and response shape and the default model id were not verifiable offline.
 - [ ] NewsAPI (optional): free-tier terms and the API-key header were not verifiable offline.
 - [ ] Anthropic narrative (optional): check live behaviour on first enable; fill in `integrations.llm.price_table` if you want a spend estimate (kestrel ships no prices).
+
+## Owner checks from wave 4 (2026-12-15)
+
+- [ ] Run `kestrel doctor` once on your machine: the paper-endpoint probes (Alpaca paper, Binance and Bybit testnets) never ran here because every host is blocked. Probe failures are reported, never fatal.
+- [ ] Windows cmd and PowerShell consoles: output is ASCII by construction; CI runs the README PowerShell quickstart on Windows, but an interactive console was never seen.
+- [ ] NSSM and Task Scheduler supervision (`deploy/windows/`) were never run for real; `docker compose up -d` health should be confirmed after the first start.
+- [ ] Turn on GitHub private vulnerability reporting for the repository (`SECURITY.md` points to it).
+- [ ] After you merge the release PR, consider making `main` the default branch (the agent does not change repository settings).
+- [ ] Telegram: create the bot with BotFather and confirm the replies render on your phone.
+- [ ] Every row marked "owner check" in `docs/thailand.md`, and the regulatory note there before any use with real money.
