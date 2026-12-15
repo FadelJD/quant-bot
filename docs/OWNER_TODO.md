@@ -24,3 +24,13 @@ Decisions and actions that are the owner's to make. The agent continued with the
 - [ ] yfinance hides HTTP errors: from a blocked region it returns "no bars", not a region error.
 - [ ] Real fixtures: run `uv run python scripts/fetch_fixtures.py` on a machine with network (Binance spot filters for `market_meta.json` come from it too).
 - [ ] Telegram, first real run: `/help` renders a fixed-width table; a message from another account gets no reply; `/halt test` then `/resume test`.
+
+## Owner checks from wave 3 (2026-12-15)
+
+- [ ] Deflated Sharpe: confirm the worked example in Bailey and López de Prado (2014), "The Deflated Sharpe Ratio". kestrel gives 0.900397; the paper's figure was recalled as 0.9004 but the paper was not reachable offline.
+- [ ] `xs_rank` quick validation on 20 symbols takes 66 s (plan budget 30 s; full mode 132 s is within its 3-minute budget). Accept, or ask for a faster retraining cadence in quick mode.
+- [ ] Windows live loop: the read-only SQLite URI and how an NSSM or Task Scheduler stop behaves (if SIGTERM is not delivered, the stale lock is reclaimed at the next start).
+- [ ] First paper run: `kestrel halt --reason test` while waiting for the next bar should flatten within 30 s; `kestrel resume --reason test` clears it.
+- [ ] OpenAI (optional AI provider): the request and response shape and the default model id were not verifiable offline.
+- [ ] NewsAPI (optional): free-tier terms and the API-key header were not verifiable offline.
+- [ ] Anthropic narrative (optional): check live behaviour on first enable; fill in `integrations.llm.price_table` if you want a spend estimate (kestrel ships no prices).
