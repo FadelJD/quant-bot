@@ -1,12 +1,18 @@
 # Quickstart: no accounts, no network. Synthetic bars, three strategies to try.
+#   kestrel backtest --config configs/quickstart_synthetic.yaml --strategy boll_revert
 market: crypto
 timeframe: 1d
 universe: synthetic_5
 data:
   source: synthetic
 strategy:
-  name: sma_cross
-  params: { fast: 10, slow: 30 }
+  name: sma_cross            # the default; --strategy X runs params_by_name.X instead
+  params: { fast: 10, slow: 30 }     # must equal params_by_name.<name> (kestrel refuses a mismatch)
+  params_by_name:
+    sma_cross: { fast: 10, slow: 30 }
+    boll_revert: { window: 20, k: 2.0, rsi_entry: 30, max_hold_bars: 10 }
+    # xs_rank needs the [ml] extra; top_k 5 holds all five names of synthetic_5
+    xs_rank: { horizon: 20, retrain_every: 60, rebalance_every: 5, top_k: 5 }
 risk:
   max_weight_per_symbol: 0.25
 backtest:
