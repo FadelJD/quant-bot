@@ -186,10 +186,10 @@ teach the wrong lesson.
   `learning_rate` is another trial, and the trial ledger counts it against the deflated Sharpe.
 - Speed: quick validation on the 20-symbol spec workload takes about 66 seconds, because each
   walk-forward window retrains the model.
-- Known issue, 2026-12-15: on the quickstart bars both the quick and the full validation of
-  `xs_rank` currently report a lookahead-audit failure (a target at 2022-11-08 changes when later
-  bars are removed). It is reported to the build for investigation; until it is resolved, treat
-  `xs_rank` verdicts as unconfirmed.
+- Resolved, 2026-12-15: an earlier build reported a lookahead-audit failure for `xs_rank` on the
+  quickstart bars. It was not a lookahead. The strategy could not be deep-copied, so the audit
+  compared one window's targets with another's (defect D28). The audit now passes on 20 cuts, and
+  the reset path never let a model see later data.
 
 ## Feature families
 
