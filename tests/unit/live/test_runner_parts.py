@@ -9,6 +9,7 @@ import json
 import signal
 import threading
 import warnings
+from collections.abc import Iterator
 from contextlib import ExitStack
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -41,6 +42,22 @@ H = timedelta(hours=1)
 S5 = timedelta(seconds=5)
 
 
+_OPEN: list[StateStore] = []
+
+
+@pytest.fixture(autouse=True)
+def _close_stores() -> Iterator[None]:
+    yield
+    while _OPEN:
+        _OPEN.pop().close()
+
+
+def memory_store() -> StateStore:
+    store = StateStore(":memory:")
+    _OPEN.append(store)
+    return store
+
+
 def runner(
     tmp_path: Path,
     *,
@@ -64,7 +81,7 @@ def runner(
         strategy=build_strategy(strategy, timeframe=timeframe),
         adapter=adapter,
         clock=clock,
-        store=store or StateStore(":memory:"),
+        store=store or memory_store(),
         notifier=RecordingNotifier(),
         symbols=SYMBOLS,
         run_id="unit",
@@ -141,7 +158,7 @@ def test_the_halt_flag_is_watched_between_bars_only_on_the_wall_clock(tmp_path: 
         strategy=build_strategy("sma_cross"),
         adapter=runner(tmp_path / "d").adapter,
         clock=SimClock(START),
-        store=StateStore(":memory:"),
+        store=memory_store(),
         notifier=RecordingNotifier(),
         symbols=SYMBOLS,
         run_id="x",
