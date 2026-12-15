@@ -83,7 +83,7 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 04a | 04b `docs/CONTRACTS.md` | "Composition root (`kestrel.wiring`)": builders, `resolve_config`, `run_gate` rules, exit codes 0-4 and 130, `--json` error document, AI commands registration rule | passed to 04b |
 | 04a | 04c | CLI documentation points (item 6 of `docs/handoff/04a.md`) | passed to 04c |
 | 04a | note | Validation of `xs_rank` also writes model files under an unbound `artifacts/models/xs_rank-<universe>-<tf>-<hash>/` folder; models are still persisted per fold as the spec asks | noted, no change |
-| 04b | 01 `scripts/checks/01.py` | `check_ci` must accept the Docker job as blocking now that 04b turned it on (tested diff in `docs/handoff/04b.md`) | open (apply right after 04b merges) |
+| 04b | 01 `scripts/checks/01.py` | `check_ci` must accept the Docker job as blocking now that 04b turned it on (tested diff in `docs/handoff/04b.md`) | applied (after #15) |
 | 04b | 04a→orchestrator `cli.py` | `kestrel --version` exited 2 ("Missing command"): make the option eager | applied (before #04b merge; prints `kestrel 0.1.0`, exit 0) |
 | 04b | 04c | Runbook: Docker setup, `deploy/` files, health check, backups, pre-commit; mention `SECURITY.md` | passed to 04c (sent to the running lane) |
 | 04b | owner | Turn on GitHub private vulnerability reporting (`SECURITY.md` points to it) | owner check (OWNER_TODO) |

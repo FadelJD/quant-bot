@@ -489,9 +489,10 @@ def check_ci() -> str:
             raise CheckError(f"enforced step '{name}' missing, changed or not blocking")
     if steps.get("Tests with coverage", {}).get("continue-on-error") is not True:
         raise CheckError("pytest step must be present and non-blocking until plan 05")
-    for job in ("benchmark", "docker"):
-        if wf["jobs"][job].get("continue-on-error") is not True:
-            raise CheckError(f"{job} job must be present and non-blocking for now")
+    if wf["jobs"]["benchmark"].get("continue-on-error") is not True:
+        raise CheckError("benchmark job must be present and non-blocking until plan 05")
+    if "docker" not in wf["jobs"] or wf["jobs"]["docker"].get("continue-on-error"):
+        raise CheckError("docker job must be present and blocking (switched on by plan 04b)")
     uses = [s.get("uses", "") for s in test["steps"]]
     if any(u.startswith("astral-sh/setup-uv@v3") for u in uses):
         raise CheckError("setup-uv@v3 is the version that failed (D27)")
