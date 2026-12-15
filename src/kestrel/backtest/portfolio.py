@@ -249,6 +249,8 @@ class Portfolio:
             raise AccountingError(f"no price to mark {missing} at {ts}")
         if self.cash < CASH_FLOOR:
             raise AccountingError(f"cash {self.cash:.6f} below zero at {ts}")
+        if any(not math.isfinite(v) for v in values) or not math.isfinite(mv):
+            raise AccountingError(f"non-finite position value at {ts}")
         recomputed = self.cash + sum(
             self.positions[s].qty * prices[s] for s in sorted(held, reverse=True)
         )
@@ -263,8 +265,6 @@ class Portfolio:
             raise AccountingError(
                 f"cash {self.cash!r} != initial - buys + sells - fees {flows!r} at {ts}"
             )
-        if any(not math.isfinite(v) for v in values) or not math.isfinite(mv):
-            raise AccountingError(f"non-finite position value at {ts}")
 
     def verify(self) -> None:
         """Check that the fee and slippage totals equal the sums over the trade log.

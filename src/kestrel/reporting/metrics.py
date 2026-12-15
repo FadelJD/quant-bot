@@ -62,6 +62,13 @@ ROUND_TRIP_COLUMNS: tuple[str, ...] = (
 """Round-trip table columns, in order."""
 
 _QTY_EPS = 1e-12
+_NOISE = 1e-12
+"""A standard deviation at or below this fraction of ``|mean|`` is float rounding, not variance."""
+
+
+def _no_variance(sd: float, mean: float) -> bool:
+    """Whether ``sd`` is zero or only the rounding left by averaging equal returns."""
+    return not sd > _NOISE * abs(mean)
 
 
 def _arr(values: pd.Series | np.ndarray | list[float]) -> np.ndarray:
@@ -100,7 +107,7 @@ def sharpe(returns: pd.Series | np.ndarray, per_year: float) -> float:
     if len(r) < 2 or per_year <= 0:
         return 0.0
     sd = float(r.std(ddof=1))
-    if not sd > 0:
+    if _no_variance(sd, float(r.mean())):
         return 0.0
     return _finite(r.mean() / sd * math.sqrt(per_year))
 
@@ -150,7 +157,7 @@ def skew_kurt(returns: pd.Series | np.ndarray) -> tuple[float, float]:
     if len(r) < 4:
         return 0.0, 3.0
     sd = float(r.std(ddof=0))
-    if not sd > 0:
+    if _no_variance(sd, float(r.mean())):
         return 0.0, 3.0
     z = (r - r.mean()) / sd
     return _finite(float(np.mean(z**3))), _finite(float(np.mean(z**4)), 3.0)
