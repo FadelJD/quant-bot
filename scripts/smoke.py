@@ -462,7 +462,7 @@ STEPS: tuple[Step, ...] = (
     Step("safety-urls", "required", step_safety_urls),
     Step("rehearsal-7d", "required", step_rehearsal_7d),
     Step("backtest-all-strategies", "pending", step_backtest_all, "04a (D04)"),
-    Step("validate", "pending", step_validate, "03a (schema v2)"),
+    Step("validate", "required", step_validate, "03a (schema v2)"),
     Step("report-under-5mb", "required", step_report_size, "03c (D01)"),
     Step("rehearse-cli-3d", "pending", step_rehearse_cli, "04a (I5)"),
     Step("safety-adapters", "required", step_safety_adapters),
