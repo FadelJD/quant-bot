@@ -4,7 +4,7 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (04a merged; 04b and 04c running)
+Last updated: 2026-12-15 (wave 4 lanes merged; D28 fix in PR #17; wave 4 gate next)
 
 ## Now
 
@@ -48,8 +48,8 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 3 | 03d xs_rank | `feat/03d_xs_rank` | #9 | merged; checks/03d green on develop |
 | 3 | 03e integrations | `feat/03e_integrations` | #10 | merged; checks/03e green on develop |
 | 4 | 04a CLI | `feat/04a_cli_wiring` | #14 | merged; checks/04a green on develop |
-| 4 | 04b packaging | `feat/04b_packaging_ci` | - | lane agent running |
-| 4 | 04c docs | `feat/04c_docs` | - | lane agent running |
+| 4 | 04b packaging | `feat/04b_packaging_ci` | #15 | merged; checks/04b green on develop |
+| 4 | 04c docs | `feat/04c_docs` | #16 | merged; checks/04c green on develop |
 | 5 | 05 tests | `feat/05_tests` (may split by package) | - | not started |
 | 6 | 06 release-ready | `feat/06_release_ready` | - | not started |
 
@@ -103,4 +103,6 @@ Closed, each with the check that fails if it returns (see the handoff notes):
 
 - 04a: D04, D09 (CLI half), D10, D25, D26, D06 (CLI half).
 
-Open: D15 (Docker half, 04b). Wave 5 turns each closing check into a named test.
+- 04b: D15 (Docker half; CI's docker job builds the image).
+
+Open: D28 (`xs_rank` deep copy and the audit recorder; fix in PR #17, named test in wave 5). Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.

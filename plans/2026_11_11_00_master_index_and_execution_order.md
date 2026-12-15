@@ -217,6 +217,7 @@ Close it there and cite the id in the handoff note.
 | D25 | Mock paper run in `cli.run` builds a price feed that refetches bars on every quote | 04a |
 | D26 | Log lines go to stdout, so `--json` output is not valid JSON (brief) | 04a |
 | D27 | CI fails at its first step because `setup-uv` caching needs a committed `uv.lock` (brief) | 01 |
+| D28 | `xs_rank` cannot be deep-copied (it stored the `lightgbm` module), so windowed re-runs fall back to `load_state`; the lookahead audit's recorder then keeps earlier runs' targets and reports a false lookahead (found by 04c, 2026-12-15) | orchestrator fix (PR #17); named test in 05 |
 
 A defect is **closed** only when a named test or check would fail if it came back. Otherwise it is
 **deferred**, with the reason (brief).
