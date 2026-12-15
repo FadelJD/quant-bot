@@ -23,6 +23,7 @@ run sync uv sync --all-extras --frozen
 run ruff-check uv run ruff check .
 run ruff-format uv run ruff format --check .
 run mypy uv run mypy --strict
+run mypy-py311 env UV_PROJECT_ENVIRONMENT="$scratch/venv311" uv run -q -p 3.11 --frozen --all-extras mypy --strict --cache-dir "$scratch/mypycache311"
 run lint-imports uv run lint-imports
 run smoke uv run python scripts/smoke.py
 if [ -f "scripts/checks/$plan.py" ]; then run "checks-$plan" uv run python "scripts/checks/$plan.py"; else echo "FAIL checks-$plan missing"; exit 1; fi

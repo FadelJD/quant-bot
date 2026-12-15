@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Wait until every CI check run on a PR's head commit has completed, then print one line per run.
 # Usage: docs/orchestration/ci_wait.sh <pr_number> [max_minutes]
+# Do not pipe this script into grep: the pipeline's exit status would hide a CI failure.
 # Exit 0 if every enforced job (the four "test" matrix jobs) succeeded, 1 otherwise, 2 on timeout.
 pr=$1; max=${2:-40}; repo=repos/FadelJD/quant-bot
 for i in $(seq 1 $((max * 2))); do

@@ -41,3 +41,4 @@ anything new (the safer option is always taken). Newest entries go at the bottom
 - 2026-12-10 · 02e · OKX dropped from the sandbox allowlist (B04): ccxt's OKX demo mode keeps the live host and only adds a header, which can never meet spec section 12's testnet-URL rule. CCXT gate is now a hard-coded per-exchange allowlist of sandbox hosts.
 - 2026-12-10 · 02c · `profit_factor` is None (not inf) with no losing round trips, so `metrics.json` stays valid JSON.
 - 2026-12-10 · orchestration · The machine restarted once during wave 2; lanes resumed by message with no work lost.
+- 2026-12-15 · orchestration · PROCESS SLIP: PR #7 (02c) was merged while CI failed `mypy --strict` on Python 3.11 (numpy 2.4 stubs). A `| grep` after `ci_wait.sh` hid its failure code. Fixed on develop in the next commit; the merge gate now type-checks under Python 3.11 too, and `ci_wait.sh` is never piped.

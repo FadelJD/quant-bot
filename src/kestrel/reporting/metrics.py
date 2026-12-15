@@ -67,7 +67,9 @@ _QTY_EPS = 1e-12
 def _arr(values: pd.Series | np.ndarray | list[float]) -> np.ndarray:
     """Float array without NaNs."""
     a = np.asarray(values, dtype=float)
-    return a[~np.isnan(a)]
+    # Annotated: numpy 2.4 stubs (Python 3.11) type a boolean-mask index as Any.
+    out: np.ndarray = a[~np.isnan(a)]
+    return out
 
 
 def _finite(x: float, default: float = 0.0) -> float:
