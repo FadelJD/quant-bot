@@ -352,15 +352,40 @@ def step_rehearse_cli(ctx: Context) -> str:
 def step_safety_adapters(_: Context) -> str:
     from kestrel.errors import ConfigError
     from kestrel.execution.alpaca_adapter import AlpacaAdapter
+    from kestrel.execution.ccxt_adapter import CcxtAdapter
     from kestrel.execution.safety import KNOWN_LIVE_URLS
 
+    class LiveExchange:
+        """CCXT-shaped double whose sandbox URL is live; any other attribute is a network call."""
+
+        id = "binance"
+        hostname = None
+
+        def __init__(self, url: str) -> None:
+            self.urls = {"api": {"public": url}, "test": {"public": url}}
+            self.isSandboxModeEnabled = False
+
+        def set_sandbox_mode(self, enabled: bool) -> None:
+            self.urls["api"] = dict(self.urls["test"])
+            self.isSandboxModeEnabled = enabled
+
+        def __getattr__(self, name: str) -> object:
+            raise StepError(f"CcxtAdapter reached {name}() before refusing a live URL")
+
     for url in KNOWN_LIVE_URLS:
-        try:
-            AlpacaAdapter("placeholder", "placeholder", base_url=url)
-        except ConfigError:
-            continue
-        raise StepError(f"AlpacaAdapter accepted {url}")
-    return "adapters refuse every known live URL at construction"
+        builders = (
+            lambda u=url: AlpacaAdapter("placeholder", "placeholder", base_url=u),
+            lambda u=url: CcxtAdapter(
+                "binance", "placeholder", "placeholder", exchange=LiveExchange(u)
+            ),
+        )
+        for build in builders:
+            try:
+                build()
+            except ConfigError:
+                continue
+            raise StepError(f"an adapter accepted {url}")
+    return f"Alpaca and CCXT adapters refuse all {len(KNOWN_LIVE_URLS)} known live URLs"
 
 
 def step_wheel(ctx: Context) -> str:
@@ -440,7 +465,7 @@ STEPS: tuple[Step, ...] = (
     Step("validate", "pending", step_validate, "03a (schema v2)"),
     Step("report-under-5mb", "pending", step_report_size, "03c (D01)"),
     Step("rehearse-cli-3d", "pending", step_rehearse_cli, "04a (I5)"),
-    Step("safety-adapters", "pending", step_safety_adapters, "02e"),
+    Step("safety-adapters", "required", step_safety_adapters),
     Step("wheel-install", "pending", step_wheel, "04b"),
 )
 

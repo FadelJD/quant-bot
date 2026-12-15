@@ -74,18 +74,36 @@ REGION_BLOCK_MARKERS: tuple[str, ...] = (
 """Lower-case message fragments that mark a location block when the status is 403 or unknown."""
 
 
+def _safe_attr(obj: object, name: str) -> object:
+    """``getattr`` that returns None when the attribute itself raises."""
+    try:
+        return getattr(obj, name, None)
+    except Exception:  # noqa: BLE001 - any failure in a lazy SDK property means "unknown"
+        return None
+
+
+def _safe_text(exc: BaseException) -> str:
+    """``str(exc)`` that never raises."""
+    try:
+        return str(exc)
+    except Exception:  # noqa: BLE001 - a broken __str__ must not hide the original error
+        return type(exc).__name__
+
+
 def _http_status(exc: BaseException) -> int | None:
     """Best-effort HTTP status from an SDK exception (httpx, requests, alpaca-py, ccxt)."""
+    # Every read is guarded: some SDK errors compute these attributes lazily and raise (alpaca-py's
+    # ``APIError.code`` parses the body as JSON and fails on an HTML 403 page from a region block).
     candidates: list[object] = [
-        getattr(exc, "status_code", None),
-        getattr(exc, "status", None),
-        getattr(exc, "http_status", None),
-        getattr(exc, "code", None),
+        _safe_attr(exc, "status_code"),
+        _safe_attr(exc, "status"),
+        _safe_attr(exc, "http_status"),
+        _safe_attr(exc, "code"),
     ]
-    response = getattr(exc, "response", None)
+    response = _safe_attr(exc, "response")
     if response is not None:
-        candidates.append(getattr(response, "status_code", None))
-        candidates.append(getattr(response, "status", None))
+        candidates.append(_safe_attr(response, "status_code"))
+        candidates.append(_safe_attr(response, "status"))
     for value in candidates:
         if isinstance(value, int) and not isinstance(value, bool) and 100 <= value <= 599:
             return value
@@ -107,7 +125,7 @@ def is_region_block(exc: BaseException) -> bool:
         ``True`` for a region block.
     """
     status = _http_status(exc)
-    text = str(exc).lower()
+    text = _safe_text(exc).lower()
     has_marker = any(marker in text for marker in REGION_BLOCK_MARKERS)
     if status == 451:
         return True

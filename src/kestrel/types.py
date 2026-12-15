@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Literal, TypedDict
 
@@ -23,8 +24,10 @@ class MarketMeta:
         """Round a quantity down to the lot step (never up, never below zero)."""
         if self.lot_step <= 0:
             return max(qty, 0.0)
-        steps = int(qty / self.lot_step + 1e-9)
-        return max(steps * self.lot_step, 0.0)
+        # Relative nudge: at large quantities the float spacing exceeds an absolute 1e-9, so an
+        # exact multiple such as 500.0 with lot 1e-5 would otherwise lose one lot.
+        steps = math.floor(qty / self.lot_step * (1 + 1e-12) + 1e-9)
+        return max(min(steps * self.lot_step, qty), 0.0)
 
 
 @dataclass(frozen=True)

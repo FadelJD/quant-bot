@@ -29,6 +29,7 @@ from collections.abc import Mapping
 import numpy as np
 import pandas as pd
 
+from kestrel.data.schema import strip_internal
 from kestrel.errors import DataError
 from kestrel.features import indicators  # noqa: F401 - registers the families
 from kestrel.features.cross_sectional import add_cross_sectional
@@ -75,7 +76,8 @@ def build_features(
     """
     names = resolve(requires)
     _check_frame(frame, names)
-    out = frame.copy()
+    # The data layer's internal ``filled`` flag never reaches strategies (plan 02a item 3).
+    out = strip_internal(frame).copy()
     for name in names:
         spec, params = parse_feature_name(name)
         out = spec.fn(out, params, float(per_year))

@@ -12,35 +12,35 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02g | 04a | Add `kestrel trials` and `kestrel trials reset --strategy X` (warn that the deflated Sharpe gets less strict) | passed to 04a |
 | 02g | 03a | `record_run("validation"/"sweep", ...)` with `metrics={**m, "periods_per_year": cfg.annualisation}`; `trials_for(strategy)` without a data fingerprint; `sharpe_variance` only with 5+ trials | passed to 03a |
 | 02g | 03b | `bind_run` at start and `bind_cycle` per cycle inside the scheduler job; `log_unhandled(exc)` in the single top-level except; `timed("cycle", ...)`; `provenance_json TEXT` column on `runs`, filled in `start_run` | passed to 03b |
-| 02g | 02c | Optional: wrap `Backtester.run` phases in `timed(...)` | open (02c running in parallel; optional) |
+| 02g | 02c | Optional: wrap `Backtester.run` phases in `timed(...)` | declined (optional; 02c already exposes `bars_required()` timings in its bench) |
 | 02g | 04b | `docs/CONTRACTS.md` "Run ledger": one line naming `SqliteRunLedger`, `provenance()`, `write_run_json()`, default path `state/ledger.db` | passed to 04b |
 | 02f | 01→04b `docs/CONTRACTS.md` | Add `dead_man` and `parity_drift` to the `AlertType` literal | applied (this commit) |
 | 02f | 01→04b `pyproject.toml` | import-linter contract: `kestrel.notify` must not import `kestrel.live` or `kestrel.execution` | applied (this commit) |
 | 02f | 02g `logsetup.py` | Redact Telegram tokens inside httpx request URLs | declined: already done on develop by 02g (`_TELEGRAM_RE`; verified a fake `bot<token>` URL is masked) |
 | 02f | 03b | Start the bot with `build_bot(...).start()` only in `kestrel run`; give it its own `StateStore` connection (commands run on the notifier thread); the halt callback only sets the flag | passed to 03b |
 | 02f | 04b | Optional smoke step running `scripts/checks/02f.py --fast` | passed to 04b |
-| 02e | 01→04b `scripts/smoke.py`, `docs/CONTRACTS.md` | Flip smoke step `safety-adapters` to required (tested replacement step in `docs/handoff/02e.md`, also covers the CCXT adapter) | open (apply after #4) |
-| 02e | 04a `_templates/paper_crypto.yaml`; 01 `_templates/env.example` | Remove OKX mentions (OKX dropped from the sandbox allowlist, B04), then `scripts/sync_templates.py` | env.example: open (apply after #4); paper_crypto.yaml: passed to 04a |
+| 02e | 01→04b `scripts/smoke.py`, `docs/CONTRACTS.md` | Flip smoke step `safety-adapters` to required (tested replacement step in `docs/handoff/02e.md`, also covers the CCXT adapter) | applied (wave 2 gate) |
+| 02e | 04a `_templates/paper_crypto.yaml`; 01 `_templates/env.example` | Remove OKX mentions (OKX dropped from the sandbox allowlist, B04), then `scripts/sync_templates.py` | env.example: applied (wave 2 gate); paper_crypto.yaml: passed to 04a |
 | 02e | 04a `cli.py` | `run` uses `build_adapter` and `BarPriceFeed` (D25) | passed to 04a |
 | 02e | 03b | Match stored orders with `client_order_id_matches` (Binance and Bybit ids shortened to 36 chars); quantities via `to_decimal` (D22 runner half); reconcile only universe symbols | passed to 03b |
-| 02e | 01 `errors.py` | `raise_if_region_blocked` can crash on an alpaca-py error with a non-JSON body; make it tolerant | open (orchestrator) |
+| 02e | 01 `errors.py` | `raise_if_region_blocked` can crash on an alpaca-py error with a non-JSON body; make it tolerant | applied (wave 2 gate) |
 | 02e | 04c | Docs: OKX not supported; testnet balance refills as owner check | passed to 04c |
-| 02d | 01 `types.py` | `MarketMeta.round_qty` needs a relative tolerance (drops a whole lot one float step below the grid) | open (orchestrator, after 02c and 02d merge; re-run checks 02c, 02d) |
+| 02d | 01 `types.py` | `MarketMeta.round_qty` needs a relative tolerance (drops a whole lot one float step below the grid) | applied (wave 2 gate; capped at the input; checks 02c, 02d re-run green) |
 | 02d | 04a `cli.py` | `--enforce-halts` sets `risk.backtest_halts` | passed to 04a |
-| 02d | 01→04b `docs/CONTRACTS.md` | Risk-layer entry (Breach, state, LimitReport) for wave 3 | open (orchestrator, after #02d merge) |
+| 02d | 01→04b `docs/CONTRACTS.md` | Risk-layer entry (Breach, state, LimitReport) for wave 3 | applied (wave 2 gate) |
 | 02d | 03b | Wiring notes in `docs/handoff/02d.md` | passed to 03b |
-| 02c | 01 `types.py` | Same `round_qty` float edge (`round_qty(500.0)` gives 499.99999); fix in `docs/handoff/02c.md` | open (same as 02d's) |
-| 02c | 01→04b `docs/CONTRACTS.md` | Backtest block: `round_trips`, `banners`, `to_json/save/load`, `Backtester.run(start,end)`, `prepare()`, `bars_required()`, `profit_factor` None | open (orchestrator, after 02c merge) |
+| 02c | 01 `types.py` | Same `round_qty` float edge (`round_qty(500.0)` gives 499.99999); fix in `docs/handoff/02c.md` | applied (wave 2 gate) |
+| 02c | 01→04b `docs/CONTRACTS.md` | Backtest block: `round_trips`, `banners`, `to_json/save/load`, `Backtester.run(start,end)`, `prepare()`, `bars_required()`, `profit_factor` None | applied (wave 2 gate) |
 | 02c | 03c | `profit_factor` None shown as "n/a"; show result banners; add `n_round_trips` and `avg_bars_held` | passed to 03c |
 | 02c | 03a | Monte Carlo on round-trip PnL; validation uses windowed `run(start, end)` | passed to 03a |
 | 02c | 03d | Batched `predict` across symbols; document xs_rank's second seed | passed to 03d |
-| 02a | 02b `features/builder.py` | `build_features` drops the internal `filled` column (`strip_internal`) so strategies never see it | open (orchestrator, after 02a and 02b merge) |
+| 02a | 02b `features/builder.py` | `build_features` drops the internal `filled` column (`strip_internal`) so strategies never see it | applied (wave 2 gate) |
 | 02a | 04a `cli.py` | `data fetch` prints the fetch count; `data check` reads the real config (D10) and takes `--against`; `kestrel run` passes `purpose="live"` | passed to 04a |
 | 02a | 03b | Live bars through `DataService` with `purpose="live"` (D21); a filled last bar raises the stale-data alert | passed to 03b |
 | 02a | 03c | Report data manifest from `DataService.data_manifest()` | passed to 03c |
 | 02a | 04a, 02g | Data fingerprint: prefer `DataService.fingerprint()` over `manifest_fingerprint()` (which changes on every re-fetch) | passed to 04a |
-| 02a | 01 `errors.py` | `_http_status`: read each attribute inside try/except (alpaca-py `APIError.code` crashes on an HTML 403); same issue as 02e's request | open (orchestrator) |
-| 02a | 02c | Optional: reuse `read_market_meta` and `check_market_meta` | open (optional, orchestrator) |
+| 02a | 01 `errors.py` | `_http_status`: read each attribute inside try/except (alpaca-py `APIError.code` crashes on an HTML 403); same issue as 02e's request | applied (wave 2 gate) |
+| 02a | 02c | Optional: reuse `read_market_meta` and `check_market_meta` | declined (optional; 02c's loader already validates the same format) |
 | 02a | 04b `docs/CONTRACTS.md` | One-line notes on data conventions | passed to 04b |
 | 02b | 03a | Build the lookahead audit on `find_lookahead` (worked example in `scripts/checks/02b.py`) | passed to 03a |
 | 02b | 03b | Persist strategy state with `state_to_json`/`state_from_json`; fetch enough history that recursive indicators (RSI, ADX) match the backtest | passed to 03b |

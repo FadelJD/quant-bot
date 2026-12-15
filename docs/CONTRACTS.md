@@ -88,7 +88,7 @@ and `scripts/rehearse_check.py` pass on `develop`, and `scripts/checks/<plan>.py
 | `validate`: `kestrel validate` writes a `validation.json` matching schema version 2 | pending | 03a |
 | `report-under-5mb`: `report.html` under 5 000 000 bytes | pending | 03c (D01) |
 | `rehearse-cli-3d`: `kestrel run --rehearse 3d --config configs/paper_crypto.yaml` | pending | 04a (I5) |
-| `safety-adapters`: real adapters refuse every known live URL at construction | pending | 02e |
+| `safety-adapters`: Alpaca and CCXT adapters refuse every known live URL at construction | required | 02e |
 | `wheel-install`: wheel built, installed in a fresh venv offline, `init` and quickstart backtest | pending | 04b |
 
 Budget: the required steps take about 16 s; the whole gate must stay under 90 s.
@@ -463,6 +463,12 @@ I2, I3); `live.heartbeat_path`, `live.dead_man_bars` (03b, I6); `integrations.ll
 
 ### Strategy (`kestrel.strategies.base`)
 
+Added by 02b (wave 2): `Strategy.schema_problems()`, `state_to_json` / `state_from_json`;
+causality guard `kestrel.features.causality.assert_causal(fn, frame, *, cuts=None, n_cuts=...,
+min_rows=..., perturb=..., rtol=..., atol=...)` and `find_lookahead(...)` returning `Mismatch` or
+raising `CausalityError` (03a's lookahead audit builds on it). `FeatureBuilder(max_entries=...)`,
+`clear()`, `stats`. Feature names must be canonical (`sma_20`, not `sma_20.0`).
+
 ```python
 @dataclass(frozen=True)
 class PositionView:
@@ -549,7 +555,51 @@ class Backtester:
 Everything a backtest produces, enough to render a report or feed validation. 02c adds the
 windowed `run(start, end)` and `save`/`load` additively.
 
+Added by 02c (additive; wave 2):
+- `BacktestResult.round_trips` (FIFO-matched trades: entry/exit time, qty, net `pnl`, `bars_held`),
+  `banners` (diagnostic notices such as `fill_at: this_close`), `to_json()`, `save(dir)`,
+  `load(dir)` (writes `equity.parquet`, `trades.parquet`, `events.jsonl`, `result.json`).
+- `Backtester(..., strict=True)`, `run(start=None, end=None)` reusing built features,
+  `prepare()`, `bars_required()`; `load_market_meta(path)`; `AccountingError`.
+- `profit_factor` is `None` (not `inf`) when there are no losing round trips; `n_round_trips` is
+  the FIFO count; hit rate, average win/loss and profit factor are per round trip.
+
+### Risk engine (`kestrel.risk`, 02d)
+
+```python
+@dataclass(frozen=True)
+class Breach(str):          # also a str of its reason; always truthy
+    kind: Literal["daily_loss", "drawdown", "adapter_errors", "manual"]
+    reason: str
+    ts: datetime
+    until_next_day: bool
+
+class RiskEngine:
+    def __init__(self, cfg: RiskConfig, *, initial_equity: float, session_tz: str | None = None) -> None: ...
+    def on_equity(self, ts: datetime, equity: float) -> Breach | None: ...
+    def on_adapter_error(self, ts: datetime) -> Breach | None: ...
+    def targets_to_orders(self, targets, *, equity, positions, prices, meta, vols=None,
+                          reason="signal") -> tuple[list[OrderIntent], LimitReport]: ...
+    def flatten_orders(self, positions, prices) -> list[OrderIntent]: ...
+    def state(self) -> dict[str, Any]: ...
+    def load_state(self, s: dict[str, Any]) -> None: ...
+```
+
+Pipeline order (pure functions): clamp negatives → size (`fixed_fraction` | `vol_target`) → cap
+per symbol → scale gross → no-trade band (`risk.rebalance_band`, 0.02) → delta orders → lot
+rounding → minimum notional → `max_orders_per_bar`. `LimitReport.rows` / `explain()` give, per
+symbol, raw target, sized weight, final weight and the rule that changed it. A resume re-arms
+limits that are still breached.
+
 ### Market adapter (`kestrel.execution.protocol`)
+
+Added by 02e (wave 2): safety helpers `assert_ccxt_sandbox`, `assert_alpaca_client`,
+`venue_client_order_id`, `client_order_id_matches` (`kestrel.execution.safety`);
+`kestrel.execution.money.to_decimal` / `to_float` (the only float/Decimal crossing);
+`kestrel.execution.factory.build_adapter(cfg, secrets, clock, *, frames=None, price_feed=None)` and `BarPriceFeed`.
+The CCXT sandbox allowlist is `binance` and `bybit` only (OKX dropped, decision B04): a
+hard-coded per-exchange list of testnet hosts, re-checked after `load_markets` and before every
+request. Alpaca's base URL must equal `https://paper-api.alpaca.markets` exactly.
 
 ```python
 OrderStatus = Literal["new", "open", "filled", "partially_filled", "cancelled", "rejected", "expired"]

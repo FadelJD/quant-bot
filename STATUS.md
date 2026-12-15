@@ -4,15 +4,15 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-10, stopped at the owner's request mid wave 2
+Last updated: 2026-12-15 (wave 2 closed; wave 3 next)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 2 |
-| Plan | 02a to 02g, seven lane agents in parallel |
-| Branch | `feat/02*` (lanes), `develop` (integration) |
+| Wave | 3 |
+| Plan | 03a to 03e, five lane agents in parallel |
+| Branch | `feat/03*` (lanes), `develop` (integration) |
 | Next command | See "Resume steps" below. |
 
 ## Branch map
@@ -35,18 +35,18 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | Wave | Plan | Branch | PR | State |
 | --- | --- | --- | --- | --- |
 | 1 | 01 foundation | `feat/01_foundation` | #1 | merged; checks/01 green on develop |
-| 2 | 02a data | `feat/02a_data_layer` | - | lane done (12d432d, develop already merged in); pre-merge gate not run yet |
-| 2 | 02b features | `feat/02b_features_strategies` | - | lane done (27dd5eb); pre-merge gate not run yet |
-| 2 | 02c backtest | `feat/02c_backtest_engine` | - | lane done (b88cdf8); pre-merge gate not run yet |
-| 2 | 02d risk | `feat/02d_risk_layer` | - | lane done (a28c36e); pre-merge gate passed; one plan line parked (see Parked) |
-| 2 | 02e adapters | `feat/02e_execution_adapters` | #4 | lane done (c49eeca); pre-merge gate passed; PR open, CI not yet checked |
+| 2 | 02a data | `feat/02a_data_layer` | #8 | merged; checks/02a green on develop |
+| 2 | 02b features | `feat/02b_features_strategies` | #6 | merged; checks/02b green on develop |
+| 2 | 02c backtest | `feat/02c_backtest_engine` | #7 | merged; checks/02c green on develop |
+| 2 | 02d risk | `feat/02d_risk_layer` | #5 | merged; checks/02d green on develop; one plan line parked (see Parked) |
+| 2 | 02e adapters | `feat/02e_execution_adapters` | #4 | merged; checks/02e green on develop |
 | 2 | 02f notify | `feat/02f_notify_telegram` | #3 | merged; checks/02f green on develop |
 | 2 | 02g ledger | `feat/02g_run_ledger` | #2 | merged; checks/02g green on develop |
-| 3 | 03a validation | `feat/03a_validation` | - | not started |
-| 3 | 03b live | `feat/03b_live_loop` | - | not started |
-| 3 | 03c report | `feat/03c_html_report` | - | not started |
-| 3 | 03d xs_rank | `feat/03d_xs_rank` | - | not started |
-| 3 | 03e integrations | `feat/03e_integrations` | - | not started |
+| 3 | 03a validation | `feat/03a_validation` | - | lane agent running |
+| 3 | 03b live | `feat/03b_live_loop` | - | lane agent running |
+| 3 | 03c report | `feat/03c_html_report` | - | lane agent running |
+| 3 | 03d xs_rank | `feat/03d_xs_rank` | - | lane agent running |
+| 3 | 03e integrations | `feat/03e_integrations` | - | lane agent running |
 | 4 | 04a CLI | `feat/04a_cli_wiring` | - | not started |
 | 4 | 04b packaging | `feat/04b_packaging_ci` | - | not started |
 | 4 | 04c docs | `feat/04c_docs` | - | not started |
@@ -62,23 +62,20 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 ## Resume steps (in order)
 
-Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]`, `docs/orchestration/open_pr.sh
-<plan> <branch> "<title>"`, `docs/orchestration/ci_wait.sh <pr>`. Set `KESTREL_SCRATCH` to a scratch
-folder. Requests to apply: `docs/orchestration/requests.md` (status `open`).
+Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (includes a Python 3.11
+type check), `docs/orchestration/open_pr.sh <plan> <branch> "<title>"`,
+`docs/orchestration/ci_wait.sh <pr | sha:COMMIT>` (never pipe it: read its exit code). Set
+`KESTREL_SCRATCH` to a scratch folder. Requests: `docs/orchestration/requests.md`.
 
-1. All seven wave 2 lanes finished and pushed (handoff notes and check scripts on each branch).
-   No lane agent is running. Nothing needs relaunching.
-2. PR #4 (02e): `ci_wait.sh 4`; if the four test jobs pass, merge, then `merge_gate.sh post 02e`.
-3. 02d: `open_pr.sh 02d feat/02d_risk_layer "feat: plan 02d risk layer"`, CI, merge, post gate.
-4. 02b, then 02c, then 02a: `merge_gate.sh pre`, open PR, CI, merge, post gate. (02c calls
-   02b's and 02d's APIs, so it goes after them.) 02d's pre-merge gate passed at 4cc2404; re-run it
-   if `develop` has moved.
-5. Apply the `open` requests in `docs/orchestration/requests.md` that belong to the orchestrator
-   (round_qty tolerance, safety-adapters flip, OKX out of env.example, region helper non-JSON,
-   CONTRACTS entries for risk and backtest), re-running checks 02c and 02d after the round_qty fix.
-6. Close the wave 2 gate (master index section 6): BUILD_LOG lines from each handoff, owner items
-   to OWNER_TODO, STATUS. Then write wave 3 notes and launch the five wave 3 lanes, passing each
-   the requests marked `passed to 03x`.
+1. Wave 3 lanes 03a to 03e run from `docs/orchestration/lane_brief_template.md` plus their
+   section of `docs/orchestration/wave3_lane_notes.md`. In a fresh session, a lane whose
+   `origin/feat/03*` branch lacks `docs/handoff/<id>.md` saying it is complete is relaunched with
+   the same brief and told to continue from its pushed branch.
+2. As each lane reports: `merge_gate.sh pre`, `open_pr.sh`, `ci_wait.sh` (exit 0 required), merge,
+   `merge_gate.sh post`. Merge order: 03e, 03d, 03c, 03a, 03b.
+3. Apply the lanes' requests for files they do not own (register them first), re-run all
+   `scripts/checks/*.py` on develop, close the wave 3 gate (BUILD_LOG, OWNER_TODO, STATUS), then
+   wave 4: 04a alone, then 04b and 04c.
 
 ## Denied actions
 
@@ -92,5 +89,11 @@ coverage (05), benchmark (05), Docker build (04b).
 
 ## Defect register status
 
-Closed in plan 01: D08, D14, D15 (lock and baseline half), D16, D27 (checks in `scripts/checks/01.py`
-and `docs/handoff/01.md`). Open: everything else in master index section 8.
+Closed, each with the check that fails if it returns (see the handoff notes):
+- 01: D08, D14, D15 (lock and baseline half), D16, D27.
+- 02a: D20, D23. 02c: D03, D05 (engine half), D18, D19. 02d: D02, D07. 02e: D11, D22 (adapter
+  half). 02f: D12 (notifier half).
+
+Open: D01, D04, D05 (validation half), D06, D09, D10, D12 (wiring half), D13, D15 (Docker half),
+D17, D21, D22 (runner half), D24, D25, D26. D26 is partly done: logs no longer reach stdout (02g);
+04a owns the `--json` contract.
