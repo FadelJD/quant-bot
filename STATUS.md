@@ -4,7 +4,7 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (wave 4 lanes merged; D28 fix in PR #17; wave 4 gate next)
+Last updated: 2026-12-15 (develop's Windows 3.12 leg red until PR #18 (D29) merges; then PR #17 (D28); then wave 4 gate)
 
 ## Now
 
@@ -105,4 +105,4 @@ Closed, each with the check that fails if it returns (see the handoff notes):
 
 - 04b: D15 (Docker half; CI's docker job builds the image).
 
-Open: D28 (`xs_rank` deep copy and the audit recorder; fix in PR #17, named test in wave 5). Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.
+Open: D28 (`xs_rank` deep copy and the audit recorder; fix in PR #17), D29 (Windows paths in run ids; fix in PR #18). Named tests for both in wave 5. Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.
