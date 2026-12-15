@@ -915,7 +915,7 @@ def check_ai_commands() -> str:
         + "integrations:\n  llm: { enabled: true, provider: anthropic }\n",
         encoding="utf-8",
     )
-    key = {"ANTHROPIC_API_KEY": "placeholder-not-a-key"}
+    key = {"ANTHROPIC_API_KEY": "placeholder-not-a-key"}  # pragma: allowlist secret
     absent = kestrel("explain", "--run-id", "x", "--config", "configs/ai.yaml", codes=(2,))
     expect("No such command" in absent.err, "explain registered without a key")
     helped = kestrel("explain", "--help", "--config", "configs/ai.yaml", env=key)
