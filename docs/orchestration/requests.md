@@ -48,3 +48,10 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02b | 04a | `kestrel features list` prints `feature_table()` | passed to 04a |
 | 02b | 04b `docs/CONTRACTS.md` | Add `assert_causal`/`find_lookahead` and the new Strategy helpers | passed to 04b |
 | 02b | 04c | Strategy docs and the template path | passed to 04c |
+| 03d | 04a `cli.py` | Escape strategy descriptions with `rich.markup.escape` in `strategies list` (rich eats `[ml]`); optional "available" column | passed to 04a |
+| 03d | 02c→orchestrator `backtest/engine.py` | Call `strategy.bind_run(run_id)` (duck-typed) in `Backtester.__init__` before `_snapshot(strategy)`, so models go under `artifacts/models/<run_id>/` | open (apply after 03d merges) |
+| 03d | 03b | `bind_run(self.run_id)` before `load_state`; fetch at least `warmup + min_train_bars` bars | passed to 03b (sent to the running lane) |
+| 03d | 03c, 04a | Optional purged-CV panel fed by `strategy.diagnostics()` | passed to 03c (optional, sent to the running lane) and 04a |
+| 03d | 04b `ci.yml` | CI step on every leg: `uv run python -c "from kestrel.strategies import build_strategy; build_strategy('xs_rank')"` (Windows proves LightGBM imports, B05) | passed to 04b |
+| 03d | 04b `docs/CONTRACTS.md` | List the additive xs_rank surface | passed to 04b |
+| 03d | 04c `docs/strategies.md` | xs_rank page from `XsRank.schema()`; note top_k=5 holds every name on a 5-symbol universe | passed to 04c |
