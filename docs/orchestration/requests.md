@@ -49,9 +49,16 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 02b | 04b `docs/CONTRACTS.md` | Add `assert_causal`/`find_lookahead` and the new Strategy helpers | passed to 04b |
 | 02b | 04c | Strategy docs and the template path | passed to 04c |
 | 03d | 04a `cli.py` | Escape strategy descriptions with `rich.markup.escape` in `strategies list` (rich eats `[ml]`); optional "available" column | passed to 04a |
-| 03d | 02c→orchestrator `backtest/engine.py` | Call `strategy.bind_run(run_id)` (duck-typed) in `Backtester.__init__` before `_snapshot(strategy)`, so models go under `artifacts/models/<run_id>/` | open (apply after 03d merges) |
+| 03d | 02c→orchestrator `backtest/engine.py` | Call `strategy.bind_run(run_id)` (duck-typed) in `Backtester.__init__` before `_snapshot(strategy)`, so models go under `artifacts/models/<run_id>/` | applied (after #9; xs_rank models now under `artifacts/models/<run_id>/`, checks 02c and 03d green) |
 | 03d | 03b | `bind_run(self.run_id)` before `load_state`; fetch at least `warmup + min_train_bars` bars | passed to 03b (sent to the running lane) |
 | 03d | 03c, 04a | Optional purged-CV panel fed by `strategy.diagnostics()` | passed to 03c (optional, sent to the running lane) and 04a |
 | 03d | 04b `ci.yml` | CI step on every leg: `uv run python -c "from kestrel.strategies import build_strategy; build_strategy('xs_rank')"` (Windows proves LightGBM imports, B05) | passed to 04b |
 | 03d | 04b `docs/CONTRACTS.md` | List the additive xs_rank surface | passed to 04b |
 | 03d | 04c `docs/strategies.md` | xs_rank page from `XsRank.schema()`; note top_k=5 holds every name on a 5-symbol universe | passed to 04c |
+| 03e | 04a | Narrator wiring; `explain`/`strategies describe` only when `available().ai`; doctor spend line; a callable for the daily report (`live` cannot import integrations) | passed to 04a |
+| 03e | 03b | Optional `StateStore.llm_usage_by_model_since(since)` for per-model spend | passed to 03b (optional, sent to the running lane) |
+| 03e | 03c | Optional `narrative` and `headlines` keyword arguments on `render_live_report` (and `render_report`) | passed to 03c (optional, sent to the running lane) |
+| 03e | 04b | Required `integrations-absent` smoke step (code in `docs/handoff/03e.md`); remove the stale `_providers.py` coverage omit | passed to 04b |
+| 03e | 01 `config.py` | `LLMConfig.effort: Literal[...] = "low"` | applied (wave 3, with CONTRACTS row) |
+| 03e | 04b `docs/CONTRACTS.md` | "Usage store": `StateStore` and `MemoryUsageStore` implement it | passed to 04b |
+| 03e | 04c | `docs/integrations.md` from the extension guide in `docs/handoff/03e.md` | passed to 04c |

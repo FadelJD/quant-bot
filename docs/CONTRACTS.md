@@ -437,6 +437,7 @@ Every field, its type and default (generated from the models):
 | `model` | `str \| None` | `None` |
 | `monthly_token_budget` | `int` | `200000` |
 | `max_output_tokens` | `int` | `800` |
+| `effort` | `Literal['low', 'medium', 'high', 'xhigh', 'max']` | `'low'` |
 | `price_table` | `dict[str, ModelPrice]` | `{}` |
 
 `ModelPrice`
