@@ -86,7 +86,7 @@ and `scripts/rehearse_check.py` pass on `develop`, and `scripts/checks/<plan>.py
 | `rehearsal-7d`: `scripts/rehearse_check.py` | required | plan 01 |
 | `backtest-all-strategies`: `--strategy` for `sma_cross`, `boll_revert`, `xs_rank` | pending | 04a (D04) |
 | `validate`: `kestrel validate` writes a `validation.json` matching schema version 2 | pending | 03a |
-| `report-under-5mb`: `report.html` under 5 000 000 bytes | pending | 03c (D01) |
+| `report-under-5mb`: `report.html` under 5 000 000 bytes | required | 03c (D01) |
 | `rehearse-cli-3d`: `kestrel run --rehearse 3d --config configs/paper_crypto.yaml` | pending | 04a (I5) |
 | `safety-adapters`: Alpaca and CCXT adapters refuse every known live URL at construction | required | 02e |
 | `wheel-install`: wheel built, installed in a fresh venv offline, `init` and quickstart backtest | pending | 04b |
