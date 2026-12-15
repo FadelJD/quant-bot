@@ -4,15 +4,15 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (wave 3 closed; wave 4 started with 04a)
+Last updated: 2026-12-15 (04a merged; 04b and 04c running)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
 | Wave | 4 |
-| Plan | 04a (alone); then 04b and 04c in parallel |
-| Branch | `feat/04a_cli_wiring` (lane), `develop` (integration) |
+| Plan | 04b and 04c in parallel (04a merged) |
+| Branch | `feat/04b_packaging_ci`, `feat/04c_docs` (lanes), `develop` (integration) |
 | Next command | See "Resume steps" below. |
 
 ## Branch map
@@ -47,9 +47,9 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 3 | 03c report | `feat/03c_html_report` | #11 | merged; checks/03c green on develop |
 | 3 | 03d xs_rank | `feat/03d_xs_rank` | #9 | merged; checks/03d green on develop |
 | 3 | 03e integrations | `feat/03e_integrations` | #10 | merged; checks/03e green on develop |
-| 4 | 04a CLI | `feat/04a_cli_wiring` | - | lane agent running |
-| 4 | 04b packaging | `feat/04b_packaging_ci` | - | not started |
-| 4 | 04c docs | `feat/04c_docs` | - | not started |
+| 4 | 04a CLI | `feat/04a_cli_wiring` | #14 | merged; checks/04a green on develop |
+| 4 | 04b packaging | `feat/04b_packaging_ci` | - | lane agent running |
+| 4 | 04c docs | `feat/04c_docs` | - | lane agent running |
 | 5 | 05 tests | `feat/05_tests` (may split by package) | - | not started |
 | 6 | 06 release-ready | `feat/06_release_ready` | - | not started |
 
@@ -101,5 +101,6 @@ Closed, each with the check that fails if it returns (see the handoff notes):
 - 03a: D05 (validation half), D24 (validation half). 03b: D06, D12 (wiring half), D13, D17, D21,
   D22 (runner half). 03c: D01, D24 (report half), D09 (library half).
 
-Open: D04, D09 (CLI half), D10, D25, D26 (04a; logs already off stdout since 02g), D15 (Docker
-half, 04b). Wave 5 turns each closing check into a named test.
+- 04a: D04, D09 (CLI half), D10, D25, D26, D06 (CLI half).
+
+Open: D15 (Docker half, 04b). Wave 5 turns each closing check into a named test.
