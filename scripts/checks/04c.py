@@ -1033,9 +1033,12 @@ def first_line(out: str, err: str) -> str:
     return ""
 
 
-def matches(expected: str, actual: str) -> bool:
+def matches(expected: str, actual: str, *, partial: bool = False) -> bool:
+    """``actual`` equals ``expected`` with ``<...>`` as wildcards (or contains it, ``partial``)."""
     parts = WILDCARD.split(expected)
     pattern = ".*".join(re.escape(p) for p in parts)
+    if partial:
+        return re.search(pattern, actual) is not None
     return re.fullmatch(pattern, actual.rstrip()) is not None
 
 
@@ -1077,7 +1080,9 @@ def quickstart_shell() -> Shell:
         if code != 0:
             problems.append(f"`{cmd}` exited {code}: {line or err.strip()[-200:]}")
             break
-        if exp and not exp.startswith("(") and not matches(exp, line):
+        # git and uv write to stderr, which PowerShell may prefix; kestrel's stdout is exact.
+        partial = not cmd.startswith("uv run kestrel")
+        if exp and not exp.startswith("(") and not matches(exp, line, partial=partial):
             problems.append(f"`{cmd}` first line {line!r}, README says {exp!r}")
     expect(not problems, "; ".join(problems))
     _CLONE["shell"] = shell
