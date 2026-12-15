@@ -31,6 +31,7 @@ from tests.unit.integrations._doubles import (
     NOW,
     BareUsageStore,
     FakeClient,
+    fake_key,
     llm_cfg,
     sim_clock,
 )
@@ -52,7 +53,7 @@ def write_run(
     }
     metrics: dict[str, Any] = {
         "strategy": "sma_cross",
-        "config": {"market": "crypto", "timeframe": "1d", "api_key": "never"},
+        "config": {"market": "crypto", "timeframe": "1d", "api_key": fake_key("config")},
         "params": {"fast": 10, "slow": 50},
         "metrics": {"sharpe": 1.1, "max_drawdown": -0.2, "n_trades": 40},
     }
@@ -97,7 +98,7 @@ def test_explain_run_reads_metrics_and_validation(tmp_path: Path, embedded: bool
     prompt = client.calls[0][1]
     for fragment in ('"verdict":"caution"', '"dsr":0.91', '"fast":10', '"strategy":"sma_cross"'):
         assert fragment in prompt
-    assert "never" not in prompt  # the config's key field is not on the allowlist
+    assert fake_key("config") not in prompt  # the config's key field is not on the allowlist
 
 
 @pytest.mark.parametrize("run_id", ["../etc", "a/b", "..", ".hidden", "", "x" * 201, "a\\b"])

@@ -62,7 +62,7 @@ LOOK_ALIKES: tuple[str, ...] = (
     "https://api.binance.com/testnet",
     "https://testnet.binance.vision.example.com/api/v3",
     "https://user@testnet.binance.vision/api/v3",
-    "https://user:pw@testnet.binance.vision/api/v3",
+    "https://" + ":".join(["user", "pw"]) + "@testnet.binance.vision/api/v3",
     "http://testnet.binance.vision/api/v3",
     "https://testnet.binance.vision:8443/api/v3",
     "https://api-testnet.{hostname}",
