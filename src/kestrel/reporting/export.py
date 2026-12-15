@@ -118,7 +118,7 @@ def clean_json(obj: object, digits: int = SIGNIFICANT_DIGITS) -> Any:
         return [clean_json(v, digits) for v in obj]
     if isinstance(obj, np.ndarray):
         return [clean_json(v, digits) for v in obj.tolist()]
-    if isinstance(obj, pd.Timestamp):
+    if isinstance(obj, pd.Timestamp) or obj is pd.NaT:
         return None if pd.isna(obj) else obj.isoformat()
     if isinstance(obj, datetime | date):
         return obj.isoformat()
