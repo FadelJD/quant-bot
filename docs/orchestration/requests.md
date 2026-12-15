@@ -68,3 +68,7 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 03c | 03a / gate (R4) | Optional Monte Carlo quantiles in the frozen validation schema | declined: the frozen schema stays; the panel already shows p05 and median drawdown |
 | 03c | 04c (R5) | Document `metrics.json` schema 2, the report sections and `kestrel report` | passed to 04c |
 | 03c | orchestrator | Re-render `docs/img/report_*.png` after 03a merges: `uv run python scripts/checks/03c.py --screenshots` | open (wave 3 gate) |
+| 03b | 01→04b `scripts/rehearse_check.py` | Build the data service with `purpose="live"` and pass `data=service` to `LiveRunner` (stops smoke writing `data/cache/` into the checkout; rehearsals 27 s to 16 s) | open (apply after 03b merges) |
+| 03b | 04a `cli.py` | Read-only store opens for `state show`, `halt`, `resume` (D06); `halt` uses `request_halt`; `resume` requires `--reason` and uses `resume_halt`; `run` passes `data=DataService(..., purpose="live")`, uses `build_adapter`, calls `run_forever(secrets=...)`; `run --rehearse` calls `LiveRunner.rehearse`; new `state export` | passed to 04a |
+| 03b | 04c `docs/runbook.md` | Heartbeat health check, lock file, SIGTERM, halt timing | passed to 04c |
+| 03b | 04b `docs/CONTRACTS.md` | New live entries (open modes, `try_halt`/`resume`, `export`, `serve()`, rehearse keywords) | passed to 04b |
