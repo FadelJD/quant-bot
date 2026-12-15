@@ -435,6 +435,8 @@ def test_an_unreadable_model_is_logged_and_retrained(tmp_path: Path, problem: st
         ({"current": {"A": "x"}}, "weight for 'A' is 'x'"),
         ({"current": {"A": math.nan}}, "weight for 'A' is nan"),
         ({"current": {"A": 0.6, "B": 0.6}}, "weights sum above 1"),
+        ({"current": [["A", 0.5]]}, "'current' must be an object"),
+        ({"current": "A"}, "'current' must be an object"),
     ],
 )
 def test_malformed_state_is_a_config_error(
