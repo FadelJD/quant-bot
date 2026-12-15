@@ -14,7 +14,8 @@ Speed (D05): one :class:`~kestrel.backtest.engine.Backtester` per parameter set.
 and arrays are built once; every walk-forward window is a windowed ``run(start, end)`` on it.
 
 Quick mode (``quick=True`` or ``validation.quick``): at most 3 walk-forward windows, at most 200
-Monte Carlo and bootstrap resamples, at most 2 memorisation resamples, the ``star`` sensitivity
+Monte Carlo and bootstrap resamples, at most 2 memorisation resamples (none when the original
+Sharpe is too low for the memorisation flag to trigger), the ``star`` sensitivity
 design on the two heatmap axes (each moved alone), and a lookahead audit of at most 10 cut bars
 without the perturbation pass. Every check and every verdict rule still runs.
 
@@ -50,7 +51,12 @@ from kestrel.validation.cost_stress import cost_stress, stressed_config
 from kestrel.validation.deflated_sharpe import deflated_sharpe
 from kestrel.validation.lookahead import lookahead_audit, mismatch_text
 from kestrel.validation.monte_carlo import monte_carlo_drawdown
-from kestrel.validation.overfit import implausibility, memorisation, memorisation_block
+from kestrel.validation.overfit import (
+    MEMORISATION_MIN_SHARPE,
+    implausibility,
+    memorisation,
+    memorisation_block,
+)
 from kestrel.validation.report import (
     SCHEMA_VERSION,
     ValidationReport,
@@ -150,6 +156,7 @@ class _Runs:
         self.run_id = run_id
         self._backtesters: dict[str, Backtester | None] = {}
         self._sharpes: dict[str, float | None] = {}
+        self._windows: dict[tuple[str, str, str], WindowScore | None] = {}
         self.built = 0
         """Backtesters constructed (one per parameter set used)."""
 
@@ -216,13 +223,22 @@ class _Runs:
     def window(
         self, start: pd.Timestamp, end: pd.Timestamp, params: dict[str, Any]
     ) -> WindowScore | None:
-        """Sharpe and compounded return of ``params`` over ``[start, end]``."""
-        res = self.run(self.backtester(params), start, end)
-        if res is None:
-            return None
-        return WindowScore(
-            _finite(res.metrics.get("sharpe")), _finite(res.metrics.get("total_return"))
-        )
+        """Sharpe and compounded return of ``params`` over ``[start, end]`` (memoised).
+
+        A rolling walk-forward without a grid tests slice ``k`` out of sample and then trains on
+        it, so each slice runs once.
+        """
+        key = (start.isoformat(), end.isoformat(), _params_key(params))
+        if key not in self._windows:
+            res = self.run(self.backtester(params), start, end)
+            self._windows[key] = (
+                None
+                if res is None
+                else WindowScore(
+                    _finite(res.metrics.get("sharpe")), _finite(res.metrics.get("total_return"))
+                )
+            )
+        return self._windows[key]
 
     def full_sharpe(self, params: Mapping[str, Any], *, cache: bool = False) -> float | None:
         """Annualised Sharpe of ``params`` over the whole backtest window (memoised).
@@ -446,7 +462,8 @@ def run_validation(
         vcfg,
     )
     resampled: list[float | None] = []
-    if sr_ann > 0:
+    # Quick mode only resamples when the flag can trigger; a full run always reports them.
+    if sr_ann > 0 and (not plan.quick or sr_ann > MEMORISATION_MIN_SHARPE):
         n_bars = max((len(f) for f in frames.values()), default=0)
         block = memorisation_block(n_bars, vcfg)
         for k in range(plan.memorisation_resamples):
