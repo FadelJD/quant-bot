@@ -58,6 +58,14 @@ class HaltState:
         return self.halted
 
 
+def _finite(value: float, what: str) -> float:
+    """``value`` as a float, or :class:`DataError` when it is not a finite number."""
+    out = float(value)
+    if not math.isfinite(out):
+        raise DataError(f"{what} is not a finite number: {value!r}")
+    return out
+
+
 def _kind(value: object) -> BreachKind | None:
     for k in BREACH_KINDS:
         if value == k:
@@ -97,6 +105,8 @@ class RiskEngine:
 
         Raises:
             ConfigError: If ``session_tz`` is not a known zone.
+            DataError: If ``initial_equity`` is not a finite number (a NaN peak would switch the
+                drawdown limit off for the whole run).
         """
         self.cfg = cfg
         self.session_tz = session_tz
@@ -104,7 +114,7 @@ class RiskEngine:
             self._zone = ZoneInfo(session_tz) if session_tz else None
         except (ZoneInfoNotFoundError, ValueError) as exc:
             raise ConfigError(f"unknown session time zone {session_tz!r}") from exc
-        start = float(initial_equity)
+        start = _finite(initial_equity, "initial equity")
         self.peak_equity = start
         self.sod_equity = start
         self.sod_date: date | None = None
@@ -284,8 +294,11 @@ class RiskEngine:
         """Set the latest equity without checking limits (seeding after a start or restart).
 
         :meth:`on_equity` already records every mark, so calling this right after it is harmless.
+
+        Raises:
+            DataError: If ``equity`` is not a finite number (the state is left untouched).
         """
-        self.last_equity = float(equity)
+        self.last_equity = _finite(equity, "recorded equity")
 
     def on_adapter_error(self, ts: datetime) -> Breach | None:
         """Count a consecutive adapter error; return a breach when the streak reaches the limit.
