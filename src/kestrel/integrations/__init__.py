@@ -16,10 +16,10 @@ from dataclasses import dataclass
 
 from kestrel.config import IntegrationsConfig, Secrets
 
-NARRATIVE_SECTION_ID = "ai-narrative"
+NARRATIVE_SECTION_ID = "narrative"
 """HTML ``id`` of the report section that holds the AI narrative (only when one was produced)."""
 
-HEADLINES_SECTION_ID = "news-headlines"
+HEADLINES_SECTION_ID = "headlines"
 """HTML ``id`` of the report section that holds news headlines (only when there are some)."""
 
 NARRATIVE_LABEL = "AI-written summary of the figures in this report. Not financial advice."

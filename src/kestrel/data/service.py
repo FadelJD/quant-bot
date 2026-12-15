@@ -436,7 +436,25 @@ class DataService:
         """Validate every cached series and report gaps; used by ``kestrel data check``."""
         rows: list[dict[str, object]] = []
         for market, symbol, timeframe in self.cache.series():
-            frame = self.cache.read(market, symbol, timeframe)
+            try:
+                frame = self.cache.read(market, symbol, timeframe)
+            except (OSError, ValueError) as exc:
+                # A file that no longer parses (pyarrow raises ArrowInvalid, a ValueError) is
+                # reported for its own series instead of stopping the check for every series.
+                first_line = (str(exc).strip().splitlines() or [type(exc).__name__])[0]
+                rows.append(
+                    {
+                        "market": market,
+                        "symbol": symbol,
+                        "timeframe": timeframe,
+                        "rows": 0,
+                        "first": None,
+                        "last": None,
+                        "status": "unreadable",
+                        "detail": first_line,
+                    }
+                )
+                continue
             status = "ok"
             detail = ""
             try:

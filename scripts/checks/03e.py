@@ -513,7 +513,14 @@ def check_report_without_keys() -> str:
     reports = sorted(project.glob("reports/*/report.html"))
     expect(bool(reports), "quickstart backtest wrote no report.html")
     html = reports[-1].read_text(encoding="utf-8")
-    for marker in (NARRATIVE_SECTION_ID, HEADLINES_SECTION_ID, NARRATIVE_LABEL, HEADLINES_LABEL):
+    # Section ids are checked as HTML attributes: the bare words also occur in ordinary report text.
+    markers = (
+        f'id="{NARRATIVE_SECTION_ID}"',
+        f'id="{HEADLINES_SECTION_ID}"',
+        NARRATIVE_LABEL,
+        HEADLINES_LABEL,
+    )
+    for marker in markers:
         expect(marker not in html, f"report has an AI/news section without keys: {marker!r}")
     return "quickstart report.html without keys has no narrative or headlines section"
 
