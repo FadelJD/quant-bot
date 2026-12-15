@@ -39,12 +39,14 @@ import gzip
 import hashlib
 import json
 import math
+import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from functools import lru_cache
 from importlib import resources
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import numpy as np
@@ -85,6 +87,10 @@ VALIDATION_FILE = "validation.json"
 MANIFEST_FILE = "data_manifest.json"
 RUN_JSON_FILE = "run.json"
 DIAGNOSTICS_FILE = "diagnostics.json"
+NARRATIVE_FILE = "narrative.json"
+
+Headline = tuple[str, str, str]
+"""A news headline for context: ``(title, source, url)`` (03e's ``NewsSource``)."""
 
 PLOTLY_RESOURCE = "templates/vendor/plotly-basic.min.js.gz"
 """The vendored bundle, relative to the ``kestrel.reporting`` package."""
@@ -882,6 +888,32 @@ def _purged_cv(diagnostics: object, tz: ZoneInfo) -> dict[str, Any] | None:
     }
 
 
+def _narrative(text: str | None) -> list[str]:
+    """Paragraphs of an AI narrative (blank-line separated); whitespace inside is collapsed."""
+    if not text or not text.strip():
+        return []
+    paragraphs = (" ".join(p.split()) for p in re.split(r"\n\s*\n", text.strip()))
+    return [p for p in paragraphs if p]
+
+
+def _headlines(items: Sequence[Sequence[str]] | None) -> list[dict[str, str]]:
+    """Headlines as title, source and the link's host name.
+
+    The link itself is not rendered: the report makes no external reference (plan 03c item 6),
+    and a host name is enough to tell where the story came from.
+    """
+    out = []
+    for item in items or []:
+        if isinstance(item, str) or not isinstance(item, Sequence) or len(item) < 2:
+            continue
+        url = str(item[2]) if len(item) > 2 and item[2] else ""
+        host = ""
+        if url.lower().startswith(("http://", "https://")):
+            host = urlsplit(url).hostname or ""
+        out.append({"title": str(item[0]), "source": str(item[1]), "host": host})
+    return out
+
+
 def _halts(metrics: Mapping[str, Any], tz: ZoneInfo) -> list[dict[str, str]]:
     halts = metrics.get("halts")
     if not isinstance(halts, list):
@@ -906,6 +938,8 @@ def _context(
     live: bool,
     extra_note: str | None = None,
     diagnostics: Mapping[str, Any] | None = None,
+    narrative: str | None = None,
+    headlines: Sequence[Sequence[str]] | None = None,
 ) -> dict[str, Any]:
     tz = _zone(display_tz)
     if live:
@@ -991,6 +1025,8 @@ def _context(
         "manifest": _manifest(manifest, tz),
         "provenance": _provenance(provenance),
         "purged_cv": _purged_cv(diagnostics, tz),
+        "narrative": _narrative(narrative),
+        "headlines": _headlines(headlines),
         "plotly_js": plotly_js() if figures else "",
         "plotly_config": _script_json(PLOTLY_CONFIG),
         "plotly_version": PLOTLY_VERSION,
@@ -1007,6 +1043,8 @@ def build_report_html(
     live: bool = False,
     note: str | None = None,
     diagnostics: Mapping[str, Any] | None = None,
+    narrative: str | None = None,
+    headlines: Sequence[Headline] | None = None,
 ) -> str:
     """Render the report to a string (no file is written; no size check).
 
@@ -1021,9 +1059,12 @@ def build_report_html(
         note: Extra line for the banner (e.g. why ``validation.json`` could not be read).
         diagnostics: A strategy's ``diagnostics()`` output (``xs_rank``'s purged k-fold rank
             IC); shown in the robustness section when given, absent means no panel.
+        narrative: Plain-text AI narrative (03e); shown escaped in a "Narrative" section.
+        headlines: ``(title, source, url)`` news items (03e); listed without links.
 
     Returns:
-        The complete HTML document.
+        The complete HTML document. Without ``diagnostics``, ``narrative`` and ``headlines``
+        the output is the same as before those arguments existed.
     """
     ctx = _context(
         result,
@@ -1034,6 +1075,8 @@ def build_report_html(
         live=live,
         extra_note=note,
         diagnostics=diagnostics,
+        narrative=narrative,
+        headlines=headlines,
     )
     return _env.get_template("report.html.j2").render(**ctx)
 
@@ -1061,6 +1104,8 @@ def render_report(
     display_tz: str = "Asia/Bangkok",
     provenance: Mapping[str, Any] | None = None,
     diagnostics: Mapping[str, Any] | None = None,
+    narrative: str | None = None,
+    headlines: Sequence[Headline] | None = None,
 ) -> Path:
     """Render the report to ``path`` (UTF-8, LF line endings).
 
@@ -1072,6 +1117,8 @@ def render_report(
         display_tz: IANA zone for every timestamp shown.
         provenance: The ``run.json`` document, if any.
         diagnostics: A strategy's ``diagnostics()`` output, if any.
+        narrative: Plain-text AI narrative, if any.
+        headlines: ``(title, source, url)`` news items, if any.
 
     Returns:
         ``path``.
@@ -1087,6 +1134,8 @@ def render_report(
         display_tz=display_tz,
         provenance=provenance,
         diagnostics=diagnostics,
+        narrative=narrative,
+        headlines=headlines,
     )
     return _write_checked(html, Path(path))
 
@@ -1113,13 +1162,16 @@ def write_run_report(
     provenance: Mapping[str, Any] | None = None,
     display_tz: str | None = None,
     diagnostics: Mapping[str, Any] | None = None,
+    narrative: str | None = None,
+    headlines: Sequence[Headline] | None = None,
 ) -> Path:
     """Save everything a run needs to be re-rendered, then render ``report.html`` from disk.
 
     Writes into ``out_dir``: the result files (:meth:`BacktestResult.save`), ``validation.json``
     (when ``validation`` is given), ``data_manifest.json`` (when ``manifest`` is given),
     ``run.json`` (when ``provenance`` is given, through :func:`kestrel.ledger.write_run_json`),
-    ``diagnostics.json`` (when ``diagnostics`` is given), ``metrics.json`` and ``report.html``.
+    ``diagnostics.json`` (when ``diagnostics`` is given), ``narrative.json`` (when
+    ``narrative`` or ``headlines`` is given), ``metrics.json`` and ``report.html``.
     The report is rendered by :func:`load_and_render`, so ``kestrel report --run-id`` later
     produces the same bytes.
 
@@ -1131,6 +1183,8 @@ def write_run_report(
         provenance: ``kestrel.ledger.provenance(...)`` output, if any; ``run_id`` is added.
         display_tz: Zone for the report; defaults to the run config's ``display_tz``.
         diagnostics: The strategy's ``diagnostics()`` output (``xs_rank``), if any.
+        narrative: Plain-text AI narrative, if any.
+        headlines: ``(title, source, url)`` news items, if any.
 
     Returns:
         The path of ``report.html``.
@@ -1156,6 +1210,9 @@ def write_run_report(
         write_run_json(folder, {**dict(provenance), "run_id": result.run_id})
     if diagnostics is not None:
         (folder / DIAGNOSTICS_FILE).write_bytes(dumps_stable(dict(diagnostics)).encode("ascii"))
+    if narrative is not None or headlines is not None:
+        story = {"narrative": narrative, "headlines": [list(h) for h in headlines or []]}
+        (folder / NARRATIVE_FILE).write_bytes(dumps_stable(story).encode("ascii"))
     write_metrics_json(result, folder / METRICS_FILE, doc)
     return load_and_render(folder, display_tz=display_tz)
 
@@ -1166,7 +1223,7 @@ def load_and_render(
     """Re-render a run's report from its folder, with no re-run (D09, ``kestrel report``).
 
     Reads the saved result (:meth:`BacktestResult.load`), and when present ``validation.json``,
-    ``data_manifest.json``, ``run.json`` and ``diagnostics.json``.
+    ``data_manifest.json``, ``run.json``, ``diagnostics.json`` and ``narrative.json``.
 
     Args:
         run_dir: The run folder written by :func:`write_run_report`.
@@ -1191,7 +1248,11 @@ def load_and_render(
     manifest, m_note = _read_json(folder / MANIFEST_FILE)
     provenance, p_note = _read_json(folder / RUN_JSON_FILE)
     diagnostics, d_note = _read_json(folder / DIAGNOSTICS_FILE)
-    notes = "; ".join(n for n in (v_note, m_note, p_note, d_note) if n) or None
+    story, s_note = _read_json(folder / NARRATIVE_FILE)
+    story = story if isinstance(story, Mapping) else {}
+    notes = "; ".join(n for n in (v_note, m_note, p_note, d_note, s_note) if n) or None
+    text = story.get("narrative")
+    items = story.get("headlines")
     tz = display_tz or str(result.config.get("display_tz") or "Asia/Bangkok")
     html = build_report_html(
         result,
@@ -1201,6 +1262,8 @@ def load_and_render(
         provenance=provenance if isinstance(provenance, Mapping) else None,
         note=notes,
         diagnostics=diagnostics if isinstance(diagnostics, Mapping) else None,
+        narrative=text if isinstance(text, str) else None,
+        headlines=items if isinstance(items, list) else None,
     )
     return _write_checked(html, Path(out_path) if out_path else folder / REPORT_FILE)
 
@@ -1224,6 +1287,8 @@ def render_live_report(
     display_tz: str = "Asia/Bangkok",
     *,
     validation: ValidationInput = None,
+    narrative: str | None = None,
+    headlines: Sequence[Headline] | None = None,
 ) -> Path:
     """Build the report of a paper run from the state store (weekly Telegram report).
 
@@ -1242,6 +1307,8 @@ def render_live_report(
         out_path: Target file.
         display_tz: IANA zone for every timestamp shown.
         validation: The strategy's validation verdict, if the caller has it.
+        narrative: Plain-text AI narrative for the weekly report (03e), if any.
+        headlines: ``(title, source, url)`` news items (03e), if any; listed without links.
 
     Returns:
         The path written.
@@ -1325,5 +1392,12 @@ def render_live_report(
             "recorded separately for paper fills; the timeframe is inferred from bar spacing."
         ],
     )
-    html = build_report_html(result, validation=validation, display_tz=display_tz, live=True)
+    html = build_report_html(
+        result,
+        validation=validation,
+        display_tz=display_tz,
+        live=True,
+        narrative=narrative,
+        headlines=headlines,
+    )
     return _write_checked(html, Path(out_path))

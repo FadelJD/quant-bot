@@ -329,6 +329,28 @@ footer { margin:32px 0 8px; padding-top:8px; border-top:1px solid var(--line); c
 {% endif %}
 </section>
 
+{% if narrative %}
+<section aria-labelledby="narrative">
+<h2 id="narrative">Narrative</h2>
+<p class="muted">Written by a language model from the aggregates above; every number in this report is computed by kestrel. Context only, not advice.</p>
+{% for p in narrative %}
+<p>{{ p }}</p>
+{% endfor %}
+</section>
+
+{% endif %}
+{% if headlines %}
+<section aria-labelledby="headlines">
+<h2 id="headlines">Headlines</h2>
+<p class="muted">News for context only; never used as a signal. Links are left out because the report makes no external references.</p>
+<ul>
+{% for h in headlines %}
+<li>{{ h.title }} <span class="muted">({{ h.source }}{% if h.host %}, {{ h.host }}{% endif %})</span></li>
+{% endfor %}
+</ul>
+</section>
+
+{% endif %}
 <section aria-labelledby="config">
 <h2 id="config">Configuration</h2>
 <pre>{{ config_dump }}</pre>

@@ -592,6 +592,41 @@ def check_purged_cv() -> str:
     return "xs_rank purged k-fold panel (optional, 03d): shown when given, absent otherwise, saved"
 
 
+NARRATIVE = (
+    "Equity rose 19.5% <script>alert(1)</script> over four years.\n\nFees took 21% of gross PnL."
+)
+HEADLINES = [
+    ("Bitcoin ETF flows & volume", "Example Wire", "https://news.example.com/a?b=1"),
+    ("Rates on hold", "Example Daily", "ftp://not-a-web-link"),
+]
+
+
+def check_narrative_headlines() -> str:
+    res = quick_result()
+    plain = render(res)
+    expect('id="narrative"' not in plain and 'id="headlines"' not in plain, "shown when absent")
+    expect(render(res, narrative=None, headlines=None) == plain, "absent arguments change bytes")
+    text = render(res, validation=rekeyed(res), narrative=NARRATIVE, headlines=HEADLINES)
+    pos = section_positions(text)
+    n, h = text.index('id="narrative"'), text.index('id="headlines"')
+    expect(pos["robustness"] < n < h < pos["config"], "narrative/headlines out of place")
+    expect("&lt;script&gt;alert(1)&lt;/script&gt;" in text, "narrative not escaped")
+    expect("<script>alert(1)" not in text, "narrative injected markup")
+    expect(text.count("<p>Fees took 21% of gross PnL.</p>") == 1, "paragraphs not split")
+    expect("Bitcoin ETF flows &amp; volume" in text and "news.example.com" in text, "headline")
+    expect("https://news.example.com" not in text and "ftp://" not in text, "links rendered")
+    live = html.render_live_report(
+        FakeStore(), "paper-check", SCRATCH / "nh" / "live.html", "Asia/Bangkok",
+        narrative=NARRATIVE, headlines=HEADLINES,
+    ).read_text(encoding="utf-8")  # fmt: skip
+    expect('id="narrative"' in live and 'id="headlines"' in live, "live report lacks them")
+    folder = SCRATCH / "nh" / res.run_id
+    first = html.write_run_report(res, folder, narrative=NARRATIVE, headlines=HEADLINES)
+    expect((folder / "narrative.json").is_file(), "narrative.json not saved")
+    expect(html.load_and_render(folder).read_bytes() == first.read_bytes(), "regenerated differs")
+    return "optional narrative and headlines (03e): escaped, no links, absent = same bytes, saved"
+
+
 # --------------------------------------------------------------------------- determinism, D09
 
 
@@ -829,7 +864,13 @@ def check_no_external() -> str:
     res = quick_result()
     js = html.plotly_js()
     reports = {
-        "validated": render(res, validation=rekeyed(res), manifest=quickstart()[2]),
+        "validated": render(
+            res,
+            validation=rekeyed(res),
+            manifest=quickstart()[2],
+            narrative=NARRATIVE,
+            headlines=HEADLINES,
+        ),
         "plain": render(res),
         "live": html.render_live_report(
             FakeStore(), "paper-check", SCRATCH / "ext" / "live.html"
@@ -929,6 +970,7 @@ CHECKS: tuple[tuple[str, Callable[[], str], bool], ...] = (
     ("requests-02c", check_requests_02c, False),
     ("addition-panels", check_addition_panels, False),
     ("purged-cv-panel", check_purged_cv, False),
+    ("narrative-headlines", check_narrative_headlines, False),
     ("byte-identical", check_byte_identical, False),
     ("regenerate", check_regenerate, False),
     ("cli-report", check_cli_report, False),
