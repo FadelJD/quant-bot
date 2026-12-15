@@ -95,3 +95,9 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 04c | orchestrator | Re-run `checks/04c.py` on develop after both merges | done (post-gate after #16: pass) |
 | 05a | orchestrator `tests/conftest.py` / pyproject | `pytest --cov` undercounts `kestrel/errors.py` (69% vs 100%) and `kestrel/__init__.py`: the ini `filterwarnings` entry imports `kestrel.errors` before pytest-cov starts | open (apply after 05a merges; verify with `pytest --cov`) |
 | 05a | 05g | Named test for D29's live half: the live store's config row equals `cfg.portable_dump()` | passed to 05g (sent to the running lane) |
+| 05d | 04b→orchestrator `docs/CONTRACTS.md` | Risk section: buys scaled to fit the gross when a dust sell is dropped; `load_state` refuses a malformed state whole as `ValueError`; non-finite equity raises `DataError` | open (wave 5 gate) |
+| 05d | 05g | A NaN broker equity now stops the live runner at start with `DataError` | noted (05g's tests run against merged develop) |
+| 05e | orchestrator | Integration tier ~150 s serial (the spec's three named validation tests); trim quick-mode halves? | declined: the spec's named tests stay whole; measured with `-n auto` at the wave 5 gate |
+| 05h | 05-setup→orchestrator `tests/helpers/data.py` | `synthetic_ohlcv` fails when `start` is a string: convert with `to_utc` (or fix `tests/README.md`) | open (wave 5 gate) |
+| 05h | 03b→orchestrator `live/state.py` | Optional: wrap raw `sqlite3.DatabaseError` in `ConfigError` at the source | declined: optional; the doctor now reports it (05h fix 7631c05) |
+| orchestrator | `tests/conftest.py` | Per-worker session working folder: module fixtures wrote `data/` into the checkout and raced under xdist (found gating 05c) | applied (3823ac9) |
