@@ -1259,5 +1259,5 @@ AI_COMMANDS = _register_ai_commands(sys.argv[1:])
 """Whether ``explain`` and ``strategies describe`` are registered in this process."""
 
 
-if __name__ == "__main__":  # pragma: no cover
+if __name__ == "__main__":  # pragma: no cover - runs only as python -m kestrel.cli
     app()

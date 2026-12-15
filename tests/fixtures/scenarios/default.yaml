@@ -1,0 +1,6 @@
+# MockAdapter scenario: normal behaviour. Every order fills in full at the feed price, quotes are
+# fresh, the fee is MockAdapter's default (0.1% of notional).
+# Keys a scenario may set (kestrel.execution.mock_adapter.Scenario): reject_symbols,
+# reject_every_nth, partial_fill_fraction, timeout_symbols, latency_seconds,
+# stale_quote_seconds, fail_calls, fee_rate.
+{}

@@ -1,0 +1,3 @@
+# MockAdapter scenario: the 2nd, 4th, 6th ... order of the run (counted across symbols) is
+# "rejected"; the others fill in full.
+reject_every_nth: 2

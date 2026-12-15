@@ -1,0 +1,2 @@
+# MockAdapter scenario: every order fills half its quantity and ends "partially_filled".
+partial_fill_fraction: 0.5

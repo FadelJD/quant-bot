@@ -1,0 +1,2 @@
+# MockAdapter scenario: every order for ETH/USDT comes back "rejected"; other symbols fill.
+reject_symbols: [ETH/USDT]

@@ -1524,7 +1524,7 @@ class LiveRunner:
             runner.start()
             runner.run_until(end)
             return runner.rehearsal_summary(t0, end)
-        raise AssertionError("unreachable")  # pragma: no cover
+        raise AssertionError("unreachable")  # pragma: no cover - the with block always returns
 
     def rehearsal_summary(self, start: datetime, end: datetime) -> dict[str, Any]:
         """Counts and the end-of-run comparison of broker, runner and store (I5)."""
