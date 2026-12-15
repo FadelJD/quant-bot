@@ -1,6 +1,12 @@
-# Mirrors the enforced CI steps for local use: `uv run pre-commit install` once, then every commit
-# runs these. The ruff, mypy and detect-secrets hooks call the versions pinned in uv.lock through
-# `uv run`, so local results match CI exactly (no second set of versions to keep in step).
+# Mirrors CI's enforced lint steps for local use. Install once, the same line in PowerShell and bash:
+#
+#     uv run pre-commit install
+#
+# Then every commit runs the hooks below on the files it touches (`uv run pre-commit run
+# --all-files` runs them on the whole tree). The ruff, mypy, import-linter and detect-secrets hooks
+# call the versions pinned in uv.lock through `uv run`, so local results match CI exactly (no second
+# set of versions to keep in step). The pre-commit-hooks repository is fetched from GitHub on first
+# use. Owner: plan 01, then plan 04b.
 repos:
   - repo: local
     hooks:
@@ -25,11 +31,17 @@ repos:
         entry: uv run lint-imports
         language: system
         pass_filenames: false
-        files: ^src/
+        files: ^(src/|pyproject\.toml$)
       - id: detect-secrets
-        name: detect-secrets
+        name: detect-secrets (committed baseline)
         entry: uv run detect-secrets-hook --baseline .secrets.baseline
         language: system
+      - id: uv-lock
+        name: uv.lock matches pyproject.toml
+        entry: uv lock --check
+        language: system
+        pass_filenames: false
+        files: ^(pyproject\.toml|uv\.lock)$
       - id: sync-templates
         name: repo copies of packaged templates
         entry: uv run python scripts/sync_templates.py --check
@@ -42,6 +54,7 @@ repos:
       - id: end-of-file-fixer
       - id: trailing-whitespace
       - id: check-yaml
+      - id: check-toml
       - id: check-added-large-files
         args: ["--maxkb=1024"]
       - id: detect-private-key

@@ -1,0 +1,64 @@
+# kestrel paper loop as a systemd service on Ubuntu: paper and sandbox endpoints only (docs/runbook.md).
+# Install: sudo cp deploy/systemd/kestrel.service /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now kestrel
+# Remove:  sudo systemctl disable --now kestrel && sudo rm /etc/systemd/system/kestrel.service && sudo systemctl daemon-reload
+#
+# Layout this unit assumes (edit User, Group and the /opt/kestrel paths to match yours):
+#   - a user `kestrel` owning the checkout at /opt/kestrel, for example
+#     sudo useradd --system --home-dir /opt/kestrel --shell /usr/sbin/nologin kestrel;
+#   - the environment from `uv sync --frozen --all-extras` in /opt/kestrel/.venv, run as kestrel;
+#   - /opt/kestrel/.env with the paper keys (chmod 600), and `kestrel init` run once, plus
+#     `mkdir -p artifacts`: every ReadWritePaths folder must exist before the first start;
+#   - a full validation verdict for the config in reports/ (`kestrel run` refuses without one).
+# Logs: logs/kestrel-YYYY-MM-DD.jsonl (30 days kept) and `journalctl -u kestrel`. Status, health:
+#   systemctl status kestrel; sudo -u kestrel /opt/kestrel/.venv/bin/python deploy/healthcheck.py
+# Plan 04b. Verified with `systemd-analyze verify` (scripts/checks/04b.py and CI's deploy job).
+
+[Unit]
+Description=kestrel paper-trading loop (paper and sandbox endpoints only)
+Documentation=https://github.com/FadelJD/quant-bot/blob/develop/docs/runbook.md
+Wants=network-online.target
+After=network-online.target
+# Never stop retrying: Restart=always below with no start-rate limit.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=kestrel
+Group=kestrel
+WorkingDirectory=/opt/kestrel
+EnvironmentFile=/opt/kestrel/.env
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 PYTHONIOENCODING=utf-8 NO_COLOR=1
+ExecStart=/opt/kestrel/.venv/bin/kestrel run --config configs/paper_crypto.yaml
+Restart=always
+RestartSec=10
+# SIGTERM stops the loop cleanly; give an in-flight order poll (live.order_timeout_s) time.
+KillSignal=SIGTERM
+TimeoutStopSec=90
+
+# Hardening: the loop needs to write only these folders, and no privileges at all.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/opt/kestrel/state /opt/kestrel/data /opt/kestrel/logs /opt/kestrel/reports /opt/kestrel/artifacts
+# read-only, not yes: uv may keep the Python the venv points at under a home directory.
+ProtectHome=read-only
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LockPersonality=yes
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

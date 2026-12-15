@@ -1,0 +1,12 @@
+# Build context allowlist for the Dockerfile (plan 04b): everything is excluded, then only what
+# the builder stage copies is let back in. .env, state/, data/, logs/, reports/, artifacts/, .git
+# and .venv can never reach an image layer.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!src/
+!deploy/healthcheck.py
+**/__pycache__
+**/*.py[cod]

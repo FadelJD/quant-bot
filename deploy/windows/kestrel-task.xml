@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- kestrel paper loop as a Windows scheduled task (no NSSM needed): paper and sandbox endpoints only (docs/runbook.md). -->
+<!-- Install: Register-ScheduledTask -TaskName kestrel -Xml (Get-Content -Raw deploy\windows\kestrel-task.xml) -User $env:USERNAME   (elevated PowerShell, after editing C:\kestrel below) -->
+<!-- Remove:  Stop-ScheduledTask -TaskName kestrel; Unregister-ScheduledTask -TaskName kestrel -Confirm:$false -->
+<!--
+  C:\kestrel is the checkout: .venv from uv sync (frozen, all extras), .env with the paper keys,
+  `kestrel init` run once, and a full validation verdict for the config in reports\ (`kestrel run`
+  refuses without one). Replace both C:\kestrel paths below if yours differs.
+  Restart on failure: the task starts at boot and again every 5 minutes; a second instance is never
+  started while one runs (IgnoreNew, and kestrel's own lock file), so a loop that exited is back
+  within 5 minutes. RestartOnFailure also retries a start that failed, every minute. No time limit.
+  Runs whether or not the user is logged on, without storing a password (S4U).
+  Plan 04b. scripts/checks/04b.py checks this file is well-formed and keeps these settings.
+-->
+<Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo>
+    <Description>kestrel paper-trading loop (paper and sandbox endpoints only)</Description>
+  </RegistrationInfo>
+  <Triggers>
+    <BootTrigger>
+      <Enabled>true</Enabled>
+      <Delay>PT1M</Delay>
+    </BootTrigger>
+    <TimeTrigger>
+      <Enabled>true</Enabled>
+      <StartBoundary>2026-01-01T00:00:00</StartBoundary>
+      <Repetition>
+        <Interval>PT5M</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>
+  </Triggers>
+  <Principals>
+    <Principal id="Author">
+      <LogonType>S4U</LogonType>
+      <RunLevel>LeastPrivilege</RunLevel>
+    </Principal>
+  </Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <AllowHardTerminate>true</AllowHardTerminate>
+    <StartWhenAvailable>true</StartWhenAvailable>
+    <RunOnlyIfNetworkAvailable>false</RunOnlyIfNetworkAvailable>
+    <IdleSettings>
+      <StopOnIdleEnd>false</StopOnIdleEnd>
+      <RestartOnIdle>false</RestartOnIdle>
+    </IdleSettings>
+    <AllowStartOnDemand>true</AllowStartOnDemand>
+    <Enabled>true</Enabled>
+    <Hidden>false</Hidden>
+    <RunOnlyIfIdle>false</RunOnlyIfIdle>
+    <WakeToRun>false</WakeToRun>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <RestartOnFailure>
+      <Interval>PT1M</Interval>
+      <Count>99</Count>
+    </RestartOnFailure>
+  </Settings>
+  <Actions Context="Author">
+    <Exec>
+      <Command>C:\kestrel\.venv\Scripts\kestrel.exe</Command>
+      <Arguments>run --config configs\paper_crypto.yaml</Arguments>
+      <WorkingDirectory>C:\kestrel</WorkingDirectory>
+    </Exec>
+  </Actions>
+</Task>
