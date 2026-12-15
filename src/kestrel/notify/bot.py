@@ -219,6 +219,7 @@ class TelegramBot:
         self.max_backoff = max_backoff
         self._scrub_values = scrub_values
         self._stopping = False
+        self._closing = False
         self._task: asyncio.Task[None] | None = None
         self._done = threading.Event()
         self._done.set()
@@ -286,17 +287,21 @@ class TelegramBot:
         return finished
 
     def _cancel(self) -> None:
-        if self._task is not None and not self._task.done():
+        # Cancel the polling only: once the task is confirming the last update (the finally
+        # block of _run), a cancel would abort the confirmation. Both run on the loop thread.
+        if self._task is not None and not self._task.done() and not self._closing:
             self._task.cancel()
 
     async def _run(self) -> None:
         self._task = asyncio.current_task()
+        self._closing = False
         try:
             await self._poll()
         except asyncio.CancelledError:
             if not self._stopping:
                 raise
         finally:
+            self._closing = True
             try:
                 await asyncio.wait_for(self.updates.close(self._offset), STOP_TIMEOUT_S)
             except Exception as exc:  # noqa: BLE001 - stopping must not fail
