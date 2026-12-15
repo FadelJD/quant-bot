@@ -675,7 +675,8 @@ class XsRank(Strategy):
 
         Raises:
             ConfigError: The state is malformed (unknown version, negative or non-integer
-                counters, weights outside ``[0, 1]`` or summing above 1).
+                counters, a book that is not an object, weights outside ``[0, 1]`` or summing
+                above 1).
         """
 
         def opt_int(key: str) -> int | None:
@@ -689,8 +690,13 @@ class XsRank(Strategy):
         version = s.get("version", STATE_VERSION)
         if version != STATE_VERSION:
             raise ConfigError(f"xs_rank state: version {version!r}, expected {STATE_VERSION}")
+        book = s.get("current")
+        if book is None:
+            book = {}
+        if not isinstance(book, dict):
+            raise ConfigError(f"xs_rank state: 'current' must be an object, got {book!r}")
         current: dict[str, float] = {}
-        for sym, w in dict(s.get("current") or {}).items():
+        for sym, w in book.items():
             ok = isinstance(w, int | float) and not isinstance(w, bool)
             wf = float(w) if ok else math.nan
             if not math.isfinite(wf) or not 0.0 <= wf <= 1.0:
@@ -698,11 +704,16 @@ class XsRank(Strategy):
             current[str(sym)] = wf
         if math.fsum(current.values()) > 1.0 + 1e-9:
             raise ConfigError("xs_rank state: weights sum above 1")
-        self._step = opt_int("step") or 0
-        self._last_train_step = opt_int("last_train_step")
-        self._last_rebalance_step = opt_int("last_rebalance_step")
+        # Validate every counter before assigning any: a rejected state changes nothing.
+        step = opt_int("step") or 0
+        last_train_step = opt_int("last_train_step")
+        last_rebalance_step = opt_int("last_rebalance_step")
+        fold = opt_int("fold") or 0
+        self._step = step
+        self._last_train_step = last_train_step
+        self._last_rebalance_step = last_rebalance_step
         self._current = current
-        self._fold = opt_int("fold") or 0
+        self._fold = fold
         self._booster = None
         self._model_file = None
         self._pool = None
