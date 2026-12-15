@@ -183,11 +183,11 @@ def test_the_lock_sits_beside_the_database(tmp_path: Path) -> None:
 def test_ours_recognises_canonical_and_venue_shortened_ids(tmp_path: Path) -> None:
     r = runner(tmp_path)
     assert r._ours("kst-sma_cross-SYN1-USDT-20240304T000000-0")
-    assert r._ours("kst-sma_cross-SYN1--0123456789abcdef")
+    assert r._ours("kst-sma_cross-SYN1--0123456789abcdef")  # pragma: allowlist secret
     assert not r._ours("kst-boll_revert-SYN1-USDT-20240304T000000-0")
     assert not r._ours("manual-1")
     r.strategy.name = "a_strategy_with_a_long_name"  # type: ignore[misc]
-    assert r._ours("kst-a_strategy_with-0123456789abcdef")  # first 15 characters
+    assert r._ours("kst-a_strategy_with-0123456789abcdef")  # 15 chars; pragma: allowlist secret
 
 
 def test_rehearse_needs_frames(tmp_path: Path) -> None:
