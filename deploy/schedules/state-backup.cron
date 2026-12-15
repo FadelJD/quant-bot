@@ -1,0 +1,16 @@
+# kestrel state backup, daily, as crontab lines (example; plan 04b). Paper and sandbox only.
+# Install: crontab -e as the user that runs kestrel, paste the two lines below, adjust /opt/kestrel.
+# Remove:  crontab -e and delete the two lines.
+#
+# Retention: kestrel prunes its own logs (logs/kestrel-YYYY-MM-DD.jsonl, the newest 30 days are
+# kept by the log handler), so logs need no schedule. The state database is backed up here with
+# `kestrel state export` (a consistent single-file SQLite copy, safe while the loop runs) to
+# state/backups/kestrel-YYYY-MM-DD.db, and backups older than 30 days are deleted. Copy
+# state/backups/ off the machine if you want the backups to survive a disk failure.
+# Times are the machine's local time; inside a crontab line `%` must be written `\%`.
+17 0 * * * cd /opt/kestrel && .venv/bin/kestrel -q state export "state/backups/kestrel-$(date -u +\%F).db" --overwrite
+47 0 * * * find /opt/kestrel/state/backups -name 'kestrel-*.db' -mtime +30 -delete
+#
+# The same with Docker Compose (run from the folder that holds docker-compose.yml):
+# 17 0 * * * cd /opt/kestrel && docker compose exec -T kestrel kestrel -q state export "state/backups/kestrel-$(date -u +\%F).db" --overwrite
+# 47 0 * * * find /opt/kestrel/state/backups -name 'kestrel-*.db' -mtime +30 -delete

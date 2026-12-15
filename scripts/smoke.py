@@ -4,13 +4,15 @@ Standard library plus kestrel only, no network, one line per step, exit 1 when a
 step fails. Each step is ``required`` (enforced) or ``pending`` (switched on by a later wave
 gate; see "Staged gates" in docs/CONTRACTS.md). Pending steps are skipped unless ``--all`` is
 given, and even then they never change the exit code. A step once required is never made pending
-again.
+again. Since plan 04b every step is required; the whole gate must stay under 90 s, and the same
+command runs on Windows and Linux, with or without the ``[ml]`` extra (CI's core job).
 
 Usage (identical in PowerShell and bash):
 
     uv run python scripts/smoke.py            # required steps only (CI and every merge)
     uv run python scripts/smoke.py --all      # also run pending steps, for information
     uv run python scripts/smoke.py --list     # print the steps and their status
+    uv run python scripts/smoke.py --only validate   # one step (repeatable)
 
 Owner: plan 01, then plan 04b. Other lanes request changes in their PR description.
 """
@@ -39,6 +41,8 @@ SRC = ROOT / "src" / "kestrel"
 REPORT_LIMIT_BYTES = 5_000_000
 """5 MB in decimal units, the stricter reading of the spec's limit."""
 STRATEGIES_ALL = ("sma_cross", "boll_revert", "xs_rank")
+STRATEGIES_ML = frozenset({"xs_rank"})
+"""Strategies that need the ``[ml]`` extra (decision B05)."""
 
 Status = Literal["required", "pending"]
 
@@ -63,6 +67,7 @@ class Context:
         self.workdir = workdir
         self.project = workdir / "project"
         self._initialised = False
+        self._runs: dict[str, Path] = {}
 
     def kestrel(self, *args: str, cwd: Path | None = None, timeout: int = 300) -> str:
         """Run the CLI in a subprocess with this interpreter; raise StepError on non-zero exit."""
@@ -92,21 +97,23 @@ class Context:
             self._initialised = True
 
     def backtest(self, strategy: str | None = None) -> Path:
-        """Run the quickstart backtest; return the run directory."""
+        """Run the quickstart backtest once per strategy; return the run directory.
+
+        ``--no-validate``: the ``validate`` step covers validation, and the budget is 90 s.
+        """
+        key = strategy or "sma_cross"
+        if key in self._runs:
+            return self._runs[key]
         self.init_project()
-        before = set(self.project.glob("reports/*/metrics.json"))
-        args = ["backtest", "--config", "configs/quickstart_synthetic.yaml"]
+        args = ["backtest", "--config", "configs/quickstart_synthetic.yaml", "--no-validate"]
         if strategy:
             args += ["--strategy", strategy]
-        self.kestrel(*args)
-        new = sorted(set(self.project.glob("reports/*/metrics.json")) - before)
-        if not new:
-            matches = sorted(self.project.glob("reports/*/metrics.json"))
-            name = strategy or "sma_cross"
-            new = [m for m in matches if m.parent.name.startswith(f"{name}-")]
-        if not new:
+        doc = json.loads(self.kestrel(*args, "--json"))
+        run_dir = self.project / doc["out_dir"]
+        if not (run_dir / "metrics.json").is_file():
             raise StepError("backtest wrote no metrics.json")
-        return new[-1].parent
+        self._runs[key] = run_dir
+        return run_dir
 
 
 # --------------------------------------------------------------------------- required steps
@@ -307,22 +314,50 @@ def step_rehearsal_7d(_: Context) -> str:
     return f"{len(lines)} rehearsals clean in {time.perf_counter() - started:.1f}s"
 
 
-# --------------------------------------------------------------------------- pending steps
+# --------------------------------------------------------------------------- steps flipped later
+
+
+def ml_installed() -> bool:
+    """Whether the ``[ml]`` extra is installed (``lightgbm`` importable by this interpreter)."""
+    import importlib.util
+
+    return importlib.util.find_spec("lightgbm") is not None
 
 
 def step_backtest_all(ctx: Context) -> str:
-    done = []
+    """Quickstart backtest with ``--strategy`` for every strategy (D04).
+
+    Without the ``[ml]`` extra (CI's core job) the ``[ml]`` strategies are not run; instead the
+    step proves that asking for one fails with exit 1 and names ``kestrel[ml]``.
+    """
+    done, refused = [], []
     for strategy in STRATEGIES_ALL:
+        if strategy in STRATEGIES_ML and not ml_installed():
+            ctx.init_project()
+            try:
+                ctx.kestrel(
+                    "backtest", "--config", "configs/quickstart_synthetic.yaml", "--no-validate",
+                    "--strategy", strategy,
+                )  # fmt: skip
+            except StepError as exc:
+                if "exited 1" not in str(exc) or "kestrel[ml]" not in str(exc):
+                    raise StepError(f"{strategy} without [ml] failed oddly: {exc}") from exc
+                refused.append(strategy)
+                continue
+            raise StepError(f"{strategy} ran without the [ml] extra installed")
         run_dir = ctx.backtest(strategy)
         done.append(run_dir.name)
-    return "backtests written: " + ", ".join(done)
+    detail = "backtests written: " + ", ".join(done)
+    if refused:
+        detail += f"; {', '.join(refused)} refused cleanly without [ml] (core install)"
+    return detail
 
 
 def step_validate(ctx: Context) -> str:
     from kestrel.validation.schema import check_validation_result
 
     ctx.init_project()
-    ctx.kestrel("validate", "--config", "configs/quickstart_synthetic.yaml")
+    ctx.kestrel("validate", "--config", "configs/quickstart_synthetic.yaml", "--quick")
     files = sorted(ctx.project.glob("reports/*/validation.json"))
     if not files:
         raise StepError("validate wrote no validation.json")
@@ -345,8 +380,12 @@ def step_report_size(ctx: Context) -> str:
 
 def step_rehearse_cli(ctx: Context) -> str:
     ctx.init_project()
-    out = ctx.kestrel("run", "--rehearse", "3d", "--config", "configs/paper_crypto.yaml")
-    return out.strip().splitlines()[-1] if out.strip() else "kestrel run --rehearse 3d ok"
+    doc = json.loads(
+        ctx.kestrel("run", "--rehearse", "3d", "--config", "configs/paper_crypto.yaml", "--json")
+    )
+    if not (doc.get("ok") and doc.get("cycles")):
+        raise StepError("rehearsal: " + ("; ".join(doc.get("problems", [])) or "no cycles"))
+    return str(doc["summary_line"])
 
 
 def step_safety_adapters(_: Context) -> str:
@@ -388,13 +427,50 @@ def step_safety_adapters(_: Context) -> str:
     return f"Alpaca and CCXT adapters refuse all {len(KNOWN_LIVE_URLS)} known live URLs"
 
 
+def step_integrations_absent(ctx: Context) -> str:
+    """No keys: no AI or news integration is available, and the report has neither section.
+
+    Proves spec section 15's "absent key means feature absent" in the gate itself (03e). Section
+    ids are matched as HTML ``id`` attributes: the bare words also occur in ordinary report text.
+    """
+    from kestrel.config import IntegrationsConfig, LLMConfig, NewsConfig, Secrets
+    from kestrel.integrations import (
+        HEADLINES_LABEL,
+        HEADLINES_SECTION_ID,
+        NARRATIVE_LABEL,
+        NARRATIVE_SECTION_ID,
+        available,
+    )
+
+    keyless = Secrets(
+        _env_file=None, ANTHROPIC_API_KEY=None, OPENAI_API_KEY=None, KESTREL_NEWS_API_KEY=None
+    )
+    enabled = IntegrationsConfig(llm=LLMConfig(enabled=True), news=NewsConfig(enabled=True))
+    for label, cfg in (("default config", IntegrationsConfig()), ("enabled config", enabled)):
+        got = available(cfg, keyless)
+        if got.ai or got.news:
+            raise StepError(f"{label}: an integration is available without keys ({got})")
+    html = (ctx.backtest() / "report.html").read_text(encoding="utf-8")
+    markers = (
+        f'id="{NARRATIVE_SECTION_ID}"',
+        f'id="{HEADLINES_SECTION_ID}"',
+        NARRATIVE_LABEL,
+        HEADLINES_LABEL,
+    )
+    leaked = [m for m in markers if m in html]
+    if leaked:
+        raise StepError(f"report has an AI or news section without keys: {leaked}")
+    return "no keys: AI and news absent even when enabled; report has neither section"
+
+
 def step_wheel(ctx: Context) -> str:
     """Build the wheel and run it from a fresh venv, without network.
 
     The wheel is installed with ``--no-deps``; its dependencies come from this environment's
     site-packages through ``PYTHONPATH`` (``.pth`` files are not processed there, so the editable
-    checkout stays invisible and ``kestrel`` resolves to the wheel). The full online proof with
-    resolved dependencies is plan 04b's.
+    checkout stays invisible and ``kestrel`` resolves to the wheel). The proof with dependencies
+    resolved from the wheel's own metadata is CI's ``wheel`` job (``pipx install``); the offline
+    proof with the locked dependencies is ``scripts/checks/04b.py`` (``wheel-install``).
     """
     import sysconfig
 
@@ -419,10 +495,11 @@ def step_wheel(ctx: Context) -> str:
         raise StepError(f"kestrel imported from the checkout ({where.strip()}), not the wheel")
     _run([str(py), "-m", "kestrel.cli", "init", "--path", str(project)], project, deps)
     _run(
-        [str(py), "-m", "kestrel.cli", "backtest", "--config", "configs/quickstart_synthetic.yaml"],
+        [str(py), "-m", "kestrel.cli", "backtest", "--config", "configs/quickstart_synthetic.yaml",
+         "--no-validate"],
         project,
         deps,
-    )
+    )  # fmt: skip
     if not list(project.glob("reports/*/metrics.json")):
         raise StepError("wheel install: backtest wrote no metrics.json")
     return f"{wheel.name}: init and quickstart backtest ok from a fresh venv"
@@ -461,12 +538,13 @@ STEPS: tuple[Step, ...] = (
     Step("backtest-sma_cross", "required", step_backtest_sma),
     Step("safety-urls", "required", step_safety_urls),
     Step("rehearsal-7d", "required", step_rehearsal_7d),
-    Step("backtest-all-strategies", "pending", step_backtest_all, "04a (D04)"),
+    Step("backtest-all-strategies", "required", step_backtest_all, "04a (D04)"),
     Step("validate", "required", step_validate, "03a (schema v2)"),
     Step("report-under-5mb", "required", step_report_size, "03c (D01)"),
-    Step("rehearse-cli-3d", "pending", step_rehearse_cli, "04a (I5)"),
+    Step("rehearse-cli-3d", "required", step_rehearse_cli, "04a (I5)"),
     Step("safety-adapters", "required", step_safety_adapters),
-    Step("wheel-install", "pending", step_wheel, "04b"),
+    Step("integrations-absent", "required", step_integrations_absent, "04b (03e)"),
+    Step("wheel-install", "required", step_wheel, "04b"),
 )
 
 

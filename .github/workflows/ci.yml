@@ -1,6 +1,7 @@
 # kestrel CI. Staged gates: see "Staged gates" in docs/CONTRACTS.md.
 # A gate that has been switched on is never switched off.
 # Owner: plan 01 in wave 1, plan 04b from wave 4 (other lanes request changes in their PR).
+# Nothing here publishes, tags, releases or pushes anything: every job only reads the repository.
 name: ci
 
 on:
@@ -68,7 +69,7 @@ jobs:
         run: uv run mypy --strict
 
       - name: Import boundaries
-        # Enforced from plan 01: 3 contracts kept.
+        # Enforced from plan 01: every import-linter contract in pyproject.toml kept.
         run: uv run lint-imports
 
       - name: Import check
@@ -76,7 +77,15 @@ jobs:
           uv run python -c "import importlib, pkgutil, kestrel; mods = [m.name for m in pkgutil.walk_packages(kestrel.__path__, 'kestrel.')]; [importlib.import_module(m) for m in mods]; print(len(mods), 'modules import')"
           uv run kestrel --help
 
+      # ------------------------------------------------------------ enforced from plan 04b
+      - name: Strategy xs_rank builds
+        # Plan 03d item 10 (B05): proves LightGBM imports and xs_rank constructs on every leg,
+        # Windows included.
+        run: uv run python -c "from kestrel.strategies import build_strategy; build_strategy('xs_rank')"
+
+      # ------------------------------------------------------------ enforced from plan 01
       - name: Smoke gate
+        # Every step required from plan 04b, wheel build and install included; under 90 s.
         run: uv run python scripts/smoke.py
 
       # ------------------------------------------------------------ not enforced yet
@@ -86,6 +95,106 @@ jobs:
         run: >-
           uv run pytest -m "unit or integration" --cov --cov-report=xml --cov-report=term
           --cov-fail-under=85 -n auto
+
+      - name: Coverage 100% on backtest, risk, validation
+        # Plan 05 switches this on.
+        continue-on-error: true
+        run: >-
+          uv run coverage report
+          --include="src/kestrel/backtest/*,src/kestrel/risk/*,src/kestrel/validation/*"
+          --fail-under=100
+
+  core:
+    # The core install, without any extra ([ml], [research], [ai]): imports, CLI and the smoke
+    # gate, where xs_rank must refuse cleanly with "install kestrel[ml]". Enforced from plan 04b.
+    name: core without extras (${{ matrix.os }}, py3.12)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      UV_NO_SYNC: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Install (locked, no extras)
+        run: uv sync --frozen
+      - name: No extra installed
+        run: >-
+          uv run python -c "import importlib.util as u;
+          found = [m for m in ('lightgbm', 'sklearn', 'yfinance', 'anthropic') if u.find_spec(m)];
+          assert not found, found; print('no extras installed')"
+      - name: Import check
+        run: |
+          uv run python -c "import importlib, pkgutil, kestrel; mods = [m.name for m in pkgutil.walk_packages(kestrel.__path__, 'kestrel.')]; [importlib.import_module(m) for m in mods]; print(len(mods), 'modules import')"
+          uv run kestrel --help
+      - name: Smoke gate
+        run: uv run python scripts/smoke.py
+
+  wheel:
+    # The built wheel installed by pipx into a clean environment, its dependencies resolved from
+    # the wheel's own metadata (not uv.lock), then `kestrel init` and the quickstart in an empty
+    # folder. Catches a dependency bound that no longer resolves or works. Enforced from 04b.
+    name: wheel via pipx (${{ matrix.os }}, py3.12)
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Build wheel
+        run: uv build --wheel --out-dir dist
+      - name: pipx install the wheel
+        env:
+          PIPX_HOME: ${{ runner.temp }}/pipx
+          PIPX_BIN_DIR: ${{ runner.temp }}/pipx-bin
+          PIPX_MAN_DIR: ${{ runner.temp }}/pipx-man
+        run: |
+          uvx --from pipx==1.21.5 pipx install --python "$(uv python find 3.12)" dist/kestrel-*.whl
+          # Windows: hand GitHub a native path (cygpath is Git Bash's; absent on Linux).
+          (cygpath -w "$PIPX_BIN_DIR" 2>/dev/null || echo "$PIPX_BIN_DIR") >> "$GITHUB_PATH"
+      - name: Quickstart in an empty folder
+        working-directory: ${{ runner.temp }}
+        run: |
+          mkdir quickstart && cd quickstart
+          command -v kestrel
+          kestrel --help
+          kestrel init
+          kestrel doctor --offline
+          kestrel backtest --config configs/quickstart_synthetic.yaml
+          ls reports/*/report.html reports/*/metrics.json reports/*/validation.json
+
+  deps:
+    name: dependencies (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.11.32"
+          python-version: "3.12"
+          enable-cache: true
+      - name: Lock file matches pyproject.toml
+        # Enforced from plan 04b. UV_FROZEN would turn --check into an existence check.
+        run: env -u UV_FROZEN uv lock --check
+      - name: Vulnerability audit
+        # Information only (plan 04b): advisories change daily and must not block a PR.
+        continue-on-error: true
+        run: uv audit --frozen --preview-features audit-command
 
   benchmark:
     name: benchmark (ubuntu)
@@ -108,12 +217,112 @@ jobs:
         run: uv run pytest -m benchmark --benchmark-only --benchmark-max-time=1
 
   docker:
+    # Enforced from plan 04b: the image builds, runs as a non-root user, has a health check, runs
+    # `kestrel doctor` and a one-day paper rehearsal with no network, and the compose file is
+    # valid. The loop itself is never started. Nothing is pushed.
     name: docker build (ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Plan 04b adds the Dockerfile and switches this on.
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v5
+      - name: Dockerfile checks
+        run: docker build --check .
       - name: Build image
         run: docker build --tag kestrel:ci .
+      - name: Image runs as uid 1000 with a health check
+        run: |
+          test "$(docker image inspect --format '{{.Config.User}}' kestrel:ci)" = "1000:1000"
+          test "$(docker run --rm --entrypoint id kestrel:ci -u)" = "1000"
+          docker image inspect --format '{{json .Config.Healthcheck}}' kestrel:ci | grep -q healthcheck.py
+          docker image inspect --format '{{json .Config.Entrypoint}}' kestrel:ci | grep -q kestrel
+          # No .env, no doctor report and no state baked into the image.
+          docker run --rm --entrypoint sh kestrel:ci -c \
+            'test ! -e /app/.env && test ! -e /app/reports/doctor.json && test -z "$(ls -A /app/state)"'
+      - name: kestrel doctor in the image
+        run: docker run --rm --network none kestrel:ci doctor --offline
+      - name: kestrel run --rehearse 1d in the image
+        run: docker run --rm --network none kestrel:ci run --rehearse 1d --config configs/paper_crypto.yaml
+      - name: ML extra in the image
+        run: >-
+          docker run --rm --network none --entrypoint python kestrel:ci -c
+          "import lightgbm; from kestrel.strategies import build_strategy; build_strategy('xs_rank'); print('lightgbm', lightgbm.__version__)"
+      - name: Health check script in the image
+        run: |
+          docker run --rm --network none --entrypoint python kestrel:ci -c "
+          import subprocess, sys
+          from datetime import UTC, datetime, timedelta
+          from pathlib import Path
+          from kestrel.live.heartbeat import write_heartbeat
+          def health():
+              return subprocess.run([sys.executable, '/opt/kestrel/healthcheck.py']).returncode
+          assert health() == 1, 'healthy with no heartbeat and no loop'
+          now = datetime.now(tz=UTC)
+          beat = dict(run_id='ci', bar_ts=now, status='ok', cycles=1)
+          write_heartbeat(Path('state/heartbeat.json'), cycle_ts=now, **beat)
+          assert health() == 0, 'unhealthy right after a cycle'
+          write_heartbeat(Path('state/heartbeat.json'), cycle_ts=now - timedelta(days=1), **beat)
+          assert health() == 1, 'healthy a day after the last hourly cycle'
+          "
+      - name: Compose file is valid
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
+  deploy:
+    # Enforced from plan 04b: the systemd unit passes `systemd-analyze verify` with nothing to
+    # report (ExecStart pointed at a stub, since kestrel is not installed under /opt here).
+    name: deploy files (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - name: systemd-analyze verify
+        run: |
+          stub="$RUNNER_TEMP/kestrel-stub"
+          printf '#!/bin/sh\nexit 0\n' > "$stub" && chmod +x "$stub"
+          sed "s#/opt/kestrel/.venv/bin/kestrel#$stub#" deploy/systemd/kestrel.service > "$RUNNER_TEMP/kestrel.service"
+          # verify exits 0 even on a directive it ignores, so any line about the unit fails.
+          # Lines about the runner's own units are not ours to fix.
+          systemd-analyze verify "$RUNNER_TEMP/kestrel.service" 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          ! grep -i kestrel "$RUNNER_TEMP/verify.log"
+
+  deploy-windows:
+    # Enforced from plan 04b: both PowerShell scripts parse under Windows PowerShell 5.1 and
+    # PowerShell 7 and have no PSScriptAnalyzer error (warnings are printed). Registering the
+    # Task Scheduler XML on the throwaway runner is information only.
+    name: deploy files (windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+      - name: Parse with Windows PowerShell 5.1
+        shell: powershell
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path deploy -Recurse -Filter *.ps1) {
+            $tokens = $null; $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors) { $failed = $true; $errors | ForEach-Object { Write-Output "$($file.Name): $_" } }
+            else { Write-Output "$($file.Name): parses" }
+          }
+          if ($failed) { exit 1 }
+      - name: PSScriptAnalyzer
+        run: |
+          if (-not (Get-Module -ListAvailable -Name PSScriptAnalyzer)) {
+            Install-Module -Name PSScriptAnalyzer -Scope CurrentUser -Force
+          }
+          $found = Invoke-ScriptAnalyzer -Path deploy -Recurse -Severity Error, Warning
+          $found | Format-Table -AutoSize | Out-String -Width 200 | Write-Output
+          $errors = @($found | Where-Object Severity -eq 'Error')
+          if ($errors.Count -gt 0) { exit 1 }
+          Write-Output "PSScriptAnalyzer: no errors ($(@($found).Count) warnings)"
+      - name: Task Scheduler XML registers
+        continue-on-error: true
+        run: |
+          [xml](Get-Content -Raw deploy/windows/kestrel-task.xml) | Out-Null
+          Register-ScheduledTask -TaskName kestrel-ci -Xml (Get-Content -Raw deploy/windows/kestrel-task.xml) -User $env:USERNAME | Out-Null
+          Get-ScheduledTask -TaskName kestrel-ci | Select-Object TaskName, State | Format-List
+          Unregister-ScheduledTask -TaskName kestrel-ci -Confirm:$false
