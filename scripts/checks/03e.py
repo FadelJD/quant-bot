@@ -983,6 +983,7 @@ def check_payload_allowlist() -> str:
             "max_drawdown": float("-inf"),
             "start": "2022-01-01T00:00:00+00:00",
             "account_id": account,
+            "broker_account": 99887766,
             "order_id": "ord-123456",
             "api_key": fake_key("m"),
             "trades": [{"symbol": "BTC/USDT", "qty": 1.5}],
@@ -1024,6 +1025,7 @@ def check_payload_allowlist() -> str:
         fake_key("p"),
         fake_key("m"),
         "tok" * 6,
+        "99887766",
     ):
         expect(needle not in dirty.body, f"payload leaks {needle[:6]}...")
     for path in (
@@ -1034,6 +1036,7 @@ def check_payload_allowlist() -> str:
         "positions[2].client_order_id",
         "params.<invalid key>",
         "strategy_doc.account",
+        "metrics.broker_account",
     ):
         expect(path in dirty.dropped, f"{path} not reported as dropped")
 
