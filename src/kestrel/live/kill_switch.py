@@ -221,7 +221,9 @@ class KillSwitch:
             )
             if not done:
                 return cid, stored
-        raise AdapterError(f"too many flatten attempts for {symbol}")  # pragma: no cover
+        raise AdapterError(  # pragma: no cover - 1 000 flatten orders for one symbol in one halt
+            f"too many flatten attempts for {symbol}"
+        )
 
     def flatten(self, bar_ts: datetime | None = None) -> FlattenResult:
         """Cancel open orders on universe symbols, market-sell every universe position, poll.

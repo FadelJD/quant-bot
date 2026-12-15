@@ -299,7 +299,9 @@ def _check(value: object, tp: Any, path: str, problems: list[str]) -> None:
         if not isinstance(value, str):
             problems.append(f"{path}: expected string, got {type(value).__name__}")
         return
-    problems.append(f"{path}: unsupported schema type {tp!r}")  # pragma: no cover
+    problems.append(  # pragma: no cover - defensive: every frozen schema type is handled above
+        f"{path}: unsupported schema type {tp!r}"
+    )
 
 
 __all__ = [

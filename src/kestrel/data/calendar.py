@@ -166,7 +166,7 @@ class NyseCalendar:
             if len(later):
                 first: pd.Timestamp = pd.Timestamp(later.iloc[0])
                 return first.to_pydatetime()
-        raise ValueError("no session found within a year")  # pragma: no cover
+        raise ValueError("no session found within a year")  # pragma: no cover - years have sessions
 
     def session_close(self, session: datetime) -> datetime | None:
         """Real close of the session on ``session``'s UTC date, early closes included.
@@ -228,7 +228,7 @@ class NyseCalendar:
             candidate = datetime.fromtimestamp(
                 (int(candidate.timestamp()) // step + 1) * step, tz=UTC
             )
-        raise ValueError("no bar boundary found")  # pragma: no cover
+        raise ValueError("no bar boundary found")  # pragma: no cover - 10 000 steps always find one
 
     def sessions(self, start: datetime, end: datetime) -> pd.DatetimeIndex:
         """Session open timestamps in ``[start, end]``."""
@@ -328,6 +328,8 @@ def last_closed_bar(market: str, timeframe: str, now: datetime) -> pd.Timestamp:
             close = cal.session_close(day.to_pydatetime())
             if close is not None and close <= t:
                 return pd.Timestamp(day)
-        raise ValueError(f"no closed NYSE session in the 15 days before {t}")  # pragma: no cover
+        raise ValueError(  # pragma: no cover - NYSE never closes for 15 days in a row
+            f"no closed NYSE session in the 15 days before {t}"
+        )
     floor = math.floor(t.timestamp() / step) * step
     return pd.Timestamp(floor - step, unit="s", tz="UTC")
