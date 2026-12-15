@@ -90,12 +90,15 @@ PLOTLY_RESOURCE = "templates/vendor/plotly-basic.min.js.gz"
 PLOTLY_PACKAGE = "plotly.js-basic-dist-min"
 PLOTLY_VERSION = "4.1.1"
 """Same plotly.js version as the one inside the installed plotly Python package."""
+# Public integrity hashes, not secrets; the pragmas keep detect-secrets quiet.
 PLOTLY_NPM_INTEGRITY = (
-    "sha512-1oNF8PeQx2hv/y7tqEVWKD3JGwn/MGEMQ8mL9HUwsaqG9FGy/"
-    "OU5FHUHvzqbqxN4mnwZGI9abTiE775C4kkjMQ=="
+    "sha512-1oNF8PeQx2hv/y7tqEVWKD3JGwn/MGEMQ8mL9HUwsaqG9FGy/"  # pragma: allowlist secret
+    "OU5FHUHvzqbqxN4mnwZGI9abTiE775C4kkjMQ=="  # pragma: allowlist secret
 )
 """npm registry integrity of the tarball the bundle was taken from."""
-PLOTLY_SHA256 = "99784e3abfb07b142a15e521a439e6d9addceadb3f79553fd24c72774f0649ba"
+PLOTLY_SHA256 = (
+    "99784e3abfb07b142a15e521a439e6d9addceadb3f79553fd24c72774f0649ba"  # pragma: allowlist secret
+)
 """SHA-256 of the decompressed ``plotly-basic.min.js`` (1 191 749 bytes)."""
 
 PLOTLY_CONFIG: dict[str, Any] = {
