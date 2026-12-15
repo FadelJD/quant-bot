@@ -467,6 +467,33 @@ def test_malformed_state_is_a_config_error(
     assert needle in str(err.value)
 
 
+@pytest.mark.parametrize(
+    "bad",
+    [{"fold": "3"}, {"last_rebalance_step": -1}, {"current": {"AAA": 2.0}}, {"version": 0}],
+)
+def test_a_rejected_state_leaves_the_strategy_as_it_was(
+    tmp_path: Path, bad: dict[str, Any]
+) -> None:
+    """The live runner logs an unreadable strategy state and carries on without it, so a state
+    that ``load_state`` rejects must change nothing: no mix of saved and current counters."""
+    strat, frames = trained(tmp_path)
+    before = strat.state()
+    saved = {
+        "version": STATE_VERSION,
+        "step": 40,
+        "last_train_step": 35,
+        "last_rebalance_step": 38,
+        "current": {"AAA": 0.5},
+        "fold": 9,
+        "model_file": None,
+        **bad,
+    }
+    with pytest.raises(ConfigError, match="xs_rank state"):
+        strat.load_state(saved)
+    assert strat.state() == before
+    assert strat.model_file is not None and predict(strat, model_rows(frames)).size == 3
+
+
 # --------------------------------------------------------------------------- diagnostics
 
 
