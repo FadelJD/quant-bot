@@ -56,7 +56,7 @@ def test_a_missing_or_unreadable_heartbeat_has_no_age(tmp_path: Path, content: s
     if content is not None:
         path.write_text(content, encoding="utf-8")
     assert heartbeat_age(path, SIM_START) is None
-    expected = {} if content == "{}" else None
+    expected: dict[str, object] | None = {} if content == "{}" else None
     assert read_heartbeat(path) == expected
 
 

@@ -180,10 +180,10 @@ class HookClock(SimClock):
 
     def __init__(self, start: datetime) -> None:
         super().__init__(start)
-        self._hooks: list[tuple[datetime, Callable[[], None]]] = []
+        self._hooks: list[tuple[datetime, Callable[[], object]]] = []
         self.sleeps: list[datetime] = []
 
-    def at(self, when: datetime, fn: Callable[[], None]) -> None:
+    def at(self, when: datetime, fn: Callable[[], object]) -> None:
         self._hooks.append((when, fn))
         self._hooks.sort(key=lambda h: h[0])
 

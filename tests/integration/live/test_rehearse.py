@@ -74,7 +74,7 @@ def test_a_paper_config_rehearses_on_the_mock_only(
 ) -> None:
     cfg = load_run_config(template_dir() / "paper_crypto.yaml")
     assert cfg.adapter.kind == "ccxt" and cfg.data.source == "ccxt"  # names a real testnet
-    cfg.timeframe = "4h"  # type: ignore[assignment]  # validated on assignment
+    cfg.timeframe = "4h"  # validated on assignment
     workdir = tmp_path / "rehearsal"
     summary = LiveRunner.rehearse(
         cfg,

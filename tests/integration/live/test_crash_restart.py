@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -39,8 +39,14 @@ def dump(db: Path) -> dict[str, list[tuple[Any, ...]]]:
         conn.close()
 
 
-def stamp(bar: Any) -> str:
+def stamp(bar: datetime) -> str:
     return bar.strftime("%Y%m%dT%H%M%S")
+
+
+def last_row(rig: Rig) -> dict[str, Any]:
+    row = rig.runner.store.last_cycle(RUN_ID)
+    assert row is not None
+    return row
 
 
 @pytest.mark.parametrize("point", POINTS, ids=[f"after-{p}" for p in POINTS])
@@ -51,7 +57,7 @@ def test_a_crash_between_cycle_steps_leaves_consistent_state(tmp_path: Path, poi
         # Fresh cash at the broker: the crashed cycle rebalances, so it sends orders.
         rig.mock.cash += Decimal(30_000)
         before = dump(rig.db)
-        last_risk = json.loads(rig.runner.store.last_cycle(RUN_ID)["risk_state_json"])
+        last_risk = json.loads(last_row(rig)["risk_state_json"])
         n_requests = len(rig.adapter.requests)
         rig.clock.sleep_until(rig.runner.next_cycle_time(rig.clock.now()))
         crashed_bar = rig.runner._bar_ts_for(rig.clock.now())
@@ -91,7 +97,7 @@ def test_a_crash_between_cycle_steps_leaves_consistent_state(tmp_path: Path, poi
         missed = rig.events("missed_bars")
         if persisted:
             assert missed == []
-            restored = json.loads(rig.runner.store.last_cycle(RUN_ID)["risk_state_json"])
+            restored = json.loads(last_row(rig)["risk_state_json"])
         else:
             assert [e["n"] for e in missed] == [1]
             assert missed[0]["last_bar"] == (crashed_bar - H).isoformat()

@@ -11,7 +11,6 @@ import psutil
 import pytest
 
 from kestrel.errors import ConfigError
-from kestrel.live import lock as lock_mod
 from kestrel.live.lock import InstanceLock, pid_alive
 
 
@@ -23,6 +22,10 @@ def dead_pid() -> int:
     return pid
 
 
+def is_held(lock: InstanceLock) -> bool:
+    return lock.held
+
+
 def other_live_process() -> tuple[int, float]:
     """The parent process: alive, not us, with its real start time."""
     ppid = os.getppid()
@@ -32,10 +35,10 @@ def other_live_process() -> tuple[int, float]:
 def test_acquire_writes_pid_and_start_time_and_release_removes_it(tmp_path: Path) -> None:
     path = tmp_path / "state" / "kestrel.lock"
     lock = InstanceLock(path)
-    assert not lock.held
+    assert not is_held(lock)
     lock.acquire()
     try:
-        assert lock.held
+        assert is_held(lock)
         doc = json.loads(path.read_text(encoding="utf-8"))
         assert doc["pid"] == os.getpid()
         assert doc["started"] == pytest.approx(psutil.Process().create_time())
@@ -43,7 +46,7 @@ def test_acquire_writes_pid_and_start_time_and_release_removes_it(tmp_path: Path
         lock.acquire()  # holding already: a no-op
     finally:
         lock.release()
-    assert not path.exists() and not lock.held
+    assert not path.exists() and not is_held(lock)
     lock.release()  # idempotent
 
 
@@ -143,7 +146,7 @@ def test_pid_alive_counts_a_process_we_may_not_inspect_as_alive(
         def __init__(self, pid: int) -> None:
             raise psutil.AccessDenied(pid)
 
-    monkeypatch.setattr(lock_mod.psutil, "Process", Denied)
+    monkeypatch.setattr(psutil, "Process", Denied)
     assert pid_alive(1234, 99.0)
 
 
@@ -155,5 +158,5 @@ def test_pid_alive_counts_a_zombie_as_dead(monkeypatch: pytest.MonkeyPatch) -> N
         def status(self) -> str:
             return psutil.STATUS_ZOMBIE
 
-    monkeypatch.setattr(lock_mod.psutil, "Process", Zombie)
+    monkeypatch.setattr(psutil, "Process", Zombie)
     assert not pid_alive(1234)

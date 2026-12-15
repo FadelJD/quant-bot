@@ -19,6 +19,7 @@ import pytest
 
 from kestrel.errors import ConfigError
 from kestrel.live.lock import InstanceLock
+from kestrel.strategies.base import BarContext
 from tests.helpers import REPO_ROOT
 from tests.unit.live.live_rig import Rig
 
@@ -67,7 +68,7 @@ def test_the_lock_is_released_when_serve_fails(tmp_path: Path) -> None:
     rig = Rig(tmp_path)
     try:
 
-        def explode(_ctx: object) -> dict[str, float]:
+        def explode(ctx: BarContext) -> dict[str, float]:
             raise ZeroDivisionError("strategy bug")
 
         rig.runner.strategy.on_bar = explode  # type: ignore[method-assign]

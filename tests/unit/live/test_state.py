@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -55,6 +56,11 @@ def record(bar: datetime, **kw: Any) -> CycleRecord:
     return CycleRecord(**base)
 
 
+def found(row: dict[str, Any] | None) -> dict[str, Any]:
+    assert row is not None
+    return row
+
+
 def counts(db: Path) -> dict[str, int]:
     tables = ("cycles", "orders", "fills", "equity", "positions_snapshot", "events", "signals")
     return {t: raw(db, f"SELECT COUNT(*) FROM {t}")[0][0] for t in tables}
@@ -100,7 +106,7 @@ def test_readonly_store_reads_and_refuses_every_write(tmp_path: Path) -> None:
         assert ro.readonly
         assert ro.get_halt()["reason"] == "owner stop"
         assert ro.status()["halt"]["halted"] is True
-        writes = [
+        writes: list[Callable[[], object]] = [
             lambda: ro.set_halt(False, "", None),
             lambda: ro.try_halt("x", T0),
             lambda: ro.resume("owner stop"),
@@ -181,7 +187,7 @@ def test_legacy_file_is_migrated_in_place_with_values_kept_and_money_as_text(
         assert snap.equity == Decimal("1000.5") and snap.cash == Decimal("250.25")
         assert snap.market_values == {"A": Decimal("750.25")}
         assert s.fills("r")[0]["fee"] == Decimal("0.75")
-        assert s.order("kst-s-A-20240101T000000-0")["qty"] == Decimal("0.5")
+        assert found(s.order("kst-s-A-20240101T000000-0"))["qty"] == Decimal("0.5")
         halt = s.get_halt()
         assert halt["halted"] and halt["reason"] == "old halt" and halt["kind"] is None
     for table, cols in MONEY_COLUMNS.items():
@@ -386,7 +392,7 @@ def test_a_cycle_without_a_broker_read_keeps_the_previous_snapshot(store: StateS
         ((T0 + H).isoformat(), 0),
     ]
     assert raw(store.path, "SELECT COUNT(*) FROM equity")[0][0] == 1
-    assert store.last_cycle("r")["status"] == "adapter_error"
+    assert found(store.last_cycle("r"))["status"] == "adapter_error"
     assert store.last_bar_ts("r") == T0 + H
 
 
@@ -567,7 +573,7 @@ def test_open_orders_orders_and_update(store: StateStore) -> None:
     part = store.order("c-part")
     assert part is not None
     assert part["filled_qty"] == Decimal(1) and part["avg_fill_price"] == Decimal(5)
-    assert store.order("c-new")["avg_fill_price"] is None
+    assert found(store.order("c-new"))["avg_fill_price"] is None
     assert store.order("missing") is None
     assert len(store.orders("r")) == 4 and len(store.orders()) == 5
     store.update_order("c-open", "cancelled", None, T0 + H)

@@ -84,7 +84,7 @@ def test_a_failing_report_job_is_logged_and_never_raises() -> None:
     sched = ReportScheduler(SimClock(MON), daily=broken)
     assert sched.run_due(MON + H) == ["daily_report"]
     assert sched.fired == []  # it did not complete
-    sched.clock.sleep_until(MON + 2 * H)  # type: ignore[attr-defined]
+    sched.clock.sleep_until(MON + 2 * H)
     assert sched.run_due() == []  # not retried the same day
 
 

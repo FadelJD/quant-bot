@@ -22,6 +22,7 @@ from kestrel.execution.protocol import OrderRequest
 from kestrel.execution.safety import client_order_id
 from kestrel.live.feed import FrameSource
 from kestrel.live.kill_switch import request_halt
+from kestrel.strategies.base import BarContext
 from tests.helpers import load_scenario
 from tests.unit.live.live_rig import RUN_ID, START, SYMBOLS, Rig, live_frames, store_vs_broker
 
@@ -82,7 +83,7 @@ def test_any_other_exception_is_notified_and_re_raised(tmp_path: Path) -> None:
     try:
         rig.cycle()
 
-        def explode(_ctx: object) -> dict[str, float]:
+        def explode(ctx: BarContext) -> dict[str, float]:
             raise ZeroDivisionError("strategy bug")
 
         rig.runner.strategy.on_bar = explode  # type: ignore[method-assign]
@@ -128,7 +129,7 @@ class FilledLast:
         out = self.inner.get_bars(symbol, *args, **kwargs).copy()
         out["filled"] = False
         if symbol == self.symbol:
-            out.iloc[-1, out.columns.get_loc("filled")] = True
+            out.loc[out.index[-1], "filled"] = True
         return out
 
 

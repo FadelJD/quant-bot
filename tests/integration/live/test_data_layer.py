@@ -18,6 +18,7 @@ from kestrel.data.calendar import last_closed_bar
 from kestrel.data.service import DataService
 from kestrel.errors import AdapterError, ConfigError
 from kestrel.live.feed import FrameSource
+from kestrel.live.runner import LiveRunner
 from tests.unit.live.live_rig import RUN_ID, SYMBOLS, Rig, frame_data
 
 
@@ -34,6 +35,10 @@ class WatchedSource(FrameSource):
         newest = pd.Timestamp(out.index[-1]) if len(out) else None
         self.requests.append((symbol, self.clock.now(), end, newest))
         return out
+
+
+def data_of(runner: LiveRunner) -> DataService | None:
+    return runner.data
 
 
 def test_d21_live_bars_come_through_the_data_layer(tmp_path: Path) -> None:
@@ -100,7 +105,7 @@ def test_by_default_the_runner_builds_the_configured_data_layer_for_live(tmp_pat
         rig.cfg.data.cache_dir = tmp_path / "default-cache"
         rig.cfg.data.manifest_path = tmp_path / "default-cache" / "manifest.json"
         summary = rig.cycle()[0]
-        data = rig.runner.data
+        data = data_of(rig.runner)
         assert data is not None and data.purpose == "live"
         assert data.source.name == "synthetic"  # the config's source (preset "synthetic")
         assert summary["status"] == "ok" and "get_bars" not in rig.mock.calls

@@ -259,7 +259,7 @@ def test_sigterm_becomes_system_exit_and_the_old_handler_comes_back() -> None:
         handler = signal.getsignal(signal.SIGTERM)
         assert callable(handler) and handler is not before
         with pytest.raises(SystemExit) as info:
-            handler(signal.SIGTERM, None)  # type: ignore[operator]
+            handler(signal.SIGTERM, None)
         assert info.value.code == 128 + signal.SIGTERM
     assert signal.getsignal(signal.SIGTERM) == before
 
