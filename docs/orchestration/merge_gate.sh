@@ -20,6 +20,7 @@ else
 fi
 echo "tree: $(git log --oneline -1)"
 run sync uv sync --all-extras --frozen
+run secrets-scan bash -c "git ls-files -z | xargs -0 uv run -q detect-secrets-hook --baseline .secrets.baseline"
 run ruff-check uv run ruff check .
 run ruff-format uv run ruff format --check .
 run mypy uv run mypy --strict
