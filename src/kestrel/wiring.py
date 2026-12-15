@@ -338,15 +338,30 @@ def configure_logs(
             handler.setLevel(threshold if isinstance(threshold, int) else logging.INFO)
 
 
-def log_crash(exc: BaseException) -> None:
+def log_crash(exc: BaseException, *, console: bool = False) -> None:
     """Log an unexpected exception once, at CRITICAL, with the redacted traceback.
+
+    The record goes to the log file; the console gets it only with ``console`` (``--debug``),
+    so the CLI's default error output stays one line without a traceback.
 
     Args:
         exc: The exception.
+        console: Also show it on stderr.
     """
+    import logging
+
     from kestrel.logsetup import log_unhandled
 
-    log_unhandled(exc)
+    streams = [h for h in logging.getLogger().handlers if type(h) is logging.StreamHandler]
+    levels = [h.level for h in streams]
+    if not console:
+        for handler in streams:
+            handler.setLevel(logging.CRITICAL + 1)
+    try:
+        log_unhandled(exc)
+    finally:
+        for handler, level in zip(streams, levels, strict=True):
+            handler.setLevel(level)
 
 
 def state_dir_for(config: Path | str | None, state_dir: Path | str | None) -> Path:
@@ -1197,7 +1212,8 @@ def backtest(
         cfg: Resolved run config.
         secrets: Data keys (and AI keys when the narrative is on).
         clock: Ledger and validation timestamps.
-        validate: Run quick validation on the same result (``--no-validate`` turns it off).
+        validate: Attach a validation: the newest full one for this exact config when it
+            exists, else a quick validation of this result (``--no-validate`` turns it off).
 
     Returns:
         The outcome.
@@ -1220,16 +1236,23 @@ def backtest(
     )
     rep = None
     if validate:
-        rep = run_validation(
-            cfg,
-            frames,
-            result=result,
-            quick=True,
-            ledger=ledger,
-            root=Path.cwd(),
-            clock=clock,
-            data_fingerprint=data_fp,
-        )
+        # A full verdict for this exact config is never replaced by a quick one (the run folder
+        # is the same): the report shows it and the run gate keeps finding it.
+        full = [r for r in _matching_reports(cfg) if not r.quick]
+        if full:
+            rep = full[-1]
+            log.info("validation_reused", run_id=rep.run_id, verdict=rep.verdict)
+        else:
+            rep = run_validation(
+                cfg,
+                frames,
+                result=result,
+                quick=True,
+                ledger=ledger,
+                root=Path.cwd(),
+                clock=clock,
+                data_fingerprint=data_fp,
+            )
     report, narrative = _write_report(cfg, secrets, clock, result, strategy, service, rep)
     return _outcome(cfg, result, report, data_fp, rep, narrative)
 
@@ -1847,15 +1870,22 @@ def data_check(
         end: Cross-check window end (default ``backtest.end``).
 
     Returns:
-        ``rows`` (one per cached series: status ``ok``, ``gaps``, ``invalid`` or
-        ``hash_mismatch``), ``cross_check`` (one per universe symbol, or empty), ``problems``.
+        ``rows`` (one per cached series: status ``ok``, ``gaps``, ``invalid``,
+        ``hash_mismatch`` or ``unreadable``), ``cross_check`` (one per universe symbol, or
+        empty), ``problems``.
     """
     service = build_data_service(cfg, secrets, clock, cache_only=True)
-    rows = service.check()
+    try:
+        rows = service.check()
+    except (OSError, ValueError) as exc:
+        # A cached file that no longer parses (truncated, overwritten) stops DataService.check
+        # for every series; check them one by one instead so the others are still reported.
+        log.warning("cache_check_fallback", error=str(exc)[:300])
+        rows = _check_one_by_one(service)
     problems = [
         f"{r['market']}/{r['symbol']}/{r['timeframe']}: {r['status']} {r['detail']}".strip()
         for r in rows
-        if r["status"] in ("invalid", "hash_mismatch")
+        if r["status"] in ("invalid", "hash_mismatch", "unreadable")
     ]
     cross: list[dict[str, Any]] = []
     if against:
@@ -1880,6 +1910,40 @@ def data_check(
         "cross_check": cross,
         "problems": problems,
     }
+
+
+def _check_one_by_one(service: DataService) -> list[dict[str, object]]:
+    """Per-series cache check that survives unreadable files (status ``unreadable``)."""
+    rows: list[dict[str, object]] = []
+    cache = service.cache
+    for market, symbol, timeframe in cache.series():
+        row: dict[str, object] = {
+            "market": market,
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "rows": 0,
+            "first": None,
+            "last": None,
+            "status": "ok",
+            "detail": "",
+        }
+        try:
+            frame = cache.read(market, symbol, timeframe)
+        except (OSError, ValueError, KestrelError) as exc:
+            row.update(status="unreadable", detail=str(exc).splitlines()[0][:200])
+            rows.append(row)
+            continue
+        row.update(
+            rows=len(frame),
+            first=frame.index[0].isoformat() if len(frame) else None,
+            last=frame.index[-1].isoformat() if len(frame) else None,
+        )
+        if not cache.verify(market, symbol, timeframe):
+            row.update(
+                status="hash_mismatch", detail="file bytes differ from the manifest's sha256"
+            )
+        rows.append(row)
+    return rows
 
 
 # --------------------------------------------------------------------------- listings

@@ -1,11 +1,12 @@
-r"""The kestrel command line: argument parsing and printing only.
+"""The kestrel command line: argument parsing and printing only.
 
 Every object is built by :mod:`kestrel.wiring`, the composition root; this module parses options,
 calls one wiring function per command and prints its result.
 
-Exit codes: 0 ok, 1 user or config error, 2 data error, 3 adapter error, 4 risk halt. One
-decorator (:func:`_guarded`) maps every :class:`~kestrel.errors.KestrelError` to its code and
-prints a one-line message on stderr; the traceback only with ``kestrel --debug``.
+Exit codes: 0 ok, 1 user or config error, 2 data error, 3 adapter error, 4 risk halt (130 when
+interrupted with Ctrl+C). One decorator (:func:`_guarded`) maps every
+:class:`~kestrel.errors.KestrelError` to its code and prints a one-line message on stderr; the
+traceback only with ``kestrel --debug``.
 
 Output: human output on stdout through ``rich`` (plain when stdout is not a terminal, no colour
 with ``NO_COLOR``, ASCII tables so Windows PowerShell and cmd show it on any code page); logs on
@@ -47,6 +48,7 @@ app = typer.Typer(
     rich_markup_mode=None,
     pretty_exceptions_enable=False,
     add_completion=True,
+    context_settings={"max_content_width": 120},
 )
 data_app = typer.Typer(help="Fill and check the bar cache.", no_args_is_help=True)
 features_app = typer.Typer(help="List the feature registry.", no_args_is_help=True)
@@ -55,10 +57,8 @@ strategies_app = typer.Typer(
 )
 config_app = typer.Typer(help="Show and check run configs.", no_args_is_help=True)
 state_app = typer.Typer(help="Inspect and back up the live state store.", no_args_is_help=True)
-trials_app = typer.Typer(
-    help="The trial ledger: every backtest, sweep point and validation (I1).",
-    invoke_without_command=True,
-)
+trials_app = typer.Typer(invoke_without_command=True)
+"""Help comes from the ``trials`` callback's docstring (it holds the example)."""
 app.add_typer(data_app, name="data")
 app.add_typer(features_app, name="features")
 app.add_typer(strategies_app, name="strategies")
@@ -72,7 +72,7 @@ console = Console(highlight=False, emoji=False, safe_box=True)
 err = Console(stderr=True, highlight=False, emoji=False, safe_box=True)
 """Error lines (stderr)."""
 
-_VERDICT_STYLE = {"pass": "green", "caution": "yellow", "fail": "bold red"}
+_VERDICT_STYLE = {"pass": "green", "caution": "yellow", "fail": "red"}
 
 
 # --------------------------------------------------------------------------- shared options
@@ -198,6 +198,7 @@ def _show_config(cfg: Any, json_out: bool) -> None:
 
 
 def _fail(message: str, code: int, json_out: bool, kind: str = "error") -> NoReturn:
+    message = " ".join(part.strip() for part in message.splitlines() if part.strip())
     if json_out:
         _emit_json({"ok": False, "error": kind, "message": message, "exit_code": code})
     err.print(f"error: {message}", markup=False, highlight=False, soft_wrap=True)
@@ -278,14 +279,15 @@ def init(
     ),
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Create configs/, .env, data/, state/, reports/ and logs/ and write a doctor report.
+    """Create configs/, .env, data/, state/, reports/ and logs/ and write a doctor report.
 
     Idempotent: existing configs are kept (unless --force) and an existing .env is never
     overwritten. The doctor report (offline: no network) goes to reports/doctor.json.
 
-    \b
-    Example:
+    For example:
+
       kestrel init
+
       kestrel init --path my-kestrel
     """
     from kestrel import wiring
@@ -318,22 +320,26 @@ def doctor(
         False, "--offline", help="Skip the paper-endpoint reachability probes (no network)."
     ),
     json_out: bool = JsonOpt,
+    show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Check the environment: keys present (never values), paper endpoints, cache, disk, state.
+    """Check the environment: keys present (never values), paper endpoints, cache, disk, state.
 
     Probes the paper and sandbox endpoints of the config's adapter (all of them without a
     config) once each with a 5 s timeout; failures are reported, not fatal. Also reports the
     ML extra, the instance lock, the state database, AI and news availability, and AI tokens
     used this month with an estimated spend.
 
-    \b
-    Example:
+    For example:
+
       kestrel doctor
+
       kestrel doctor --config configs/paper_crypto.yaml --json
     """
     from kestrel import wiring
 
     cfg = wiring.resolve_config(config) if config else None
+    if show_config and cfg is not None:
+        _show_config(cfg, json_out)
     report = wiring.doctor_report(cfg, wiring.load_secrets(), wiring.build_clock(), offline=offline)
     if json_out:
         _emit_json(report)
@@ -371,12 +377,12 @@ def config_show(
     strategy: str | None = StrategyOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Print a run config as kestrel resolves it: defaults filled, --strategy applied.
+    """Print a run config as kestrel resolves it: defaults filled, --strategy applied.
 
     The fingerprint printed here keys validation verdicts and the run gate.
 
-    \b
-    Example:
+    For example:
+
       kestrel config show --config configs/paper_crypto.yaml --strategy boll_revert
     """
     from kestrel import wiring
@@ -397,13 +403,14 @@ def config_validate(
     ),
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Check run configs: fields, every params_by_name block, and the universe.
+    """Check run configs: fields, every params_by_name block, and the universe.
 
     Exits 1 when any config has a problem.
 
-    \b
-    Example:
+    For example:
+
       kestrel config validate
+
       kestrel config validate --config configs/backtest_crypto.yaml
     """
     from kestrel import wiring
@@ -446,14 +453,15 @@ def data_fetch(
     json_out: bool = JsonOpt,
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Fill the bar cache for a universe; a repeated request fetches nothing.
+    """Fill the bar cache for a universe; a repeated request fetches nothing.
 
     Without --config the defaults are crypto, crypto_top20, 1d, ccxt, from 2022-01-01 to now;
     flags override the config.
 
-    \b
-    Example:
+    For example:
+
       kestrel data fetch --market crypto --universe crypto_top20 --timeframe 1d --from 2022-01-01
+
       kestrel data fetch --config configs/backtest_crypto.yaml
     """
     from kestrel import wiring
@@ -495,15 +503,16 @@ def data_check(
     json_out: bool = JsonOpt,
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Validate the configured cache, print gaps, and optionally cross-check another source.
+    """Validate the configured cache, print gaps, and optionally cross-check another source.
 
     Reads the cache and manifest named in the config's data section (D10); without a config,
-    data/cache. Exits 2 when a series is invalid, its file hash differs from the manifest, or
-    closes diverge from the --against source beyond data.cross_check_tolerance.
+    data/cache. Exits 2 when a series is invalid or unreadable, its file hash differs from the
+    manifest, or closes diverge from the --against source beyond data.cross_check_tolerance.
 
-    \b
-    Example:
+    For example:
+
       kestrel data check --config configs/backtest_crypto.yaml
+
       kestrel data check --config configs/backtest_crypto.yaml --against kraken
     """
     from kestrel import wiring
@@ -556,10 +565,10 @@ def data_check(
 @features_app.command("list")
 @_guarded(file_logs=False)
 def features_list(ctx: typer.Context, json_out: bool = JsonOpt) -> None:
-    r"""List the feature families strategies can request (from the registry).
+    """List the feature families strategies can request (from the registry).
 
-    \b
-    Example:
+    For example:
+
       kestrel features list
     """
     from kestrel import wiring
@@ -580,10 +589,10 @@ def features_list(ctx: typer.Context, json_out: bool = JsonOpt) -> None:
 @strategies_app.command("list")
 @_guarded(file_logs=False)
 def strategies_list(ctx: typer.Context, json_out: bool = JsonOpt) -> None:
-    r"""List registered strategies and whether their optional extra is installed.
+    """List registered strategies and whether their optional extra is installed.
 
-    \b
-    Example:
+    For example:
+
       kestrel strategies list
     """
     from kestrel import wiring
@@ -608,10 +617,10 @@ def strategies_schema(
     name: str = typer.Argument(..., help="Strategy name."),
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Print a strategy's parameter schema (JSON); documentation gaps go to stderr.
+    """Print a strategy's parameter schema (JSON); documentation gaps go to stderr.
 
-    \b
-    Example:
+    For example:
+
       kestrel strategies schema sma_cross
     """
     from kestrel import wiring
@@ -628,13 +637,13 @@ def strategies_describe(
     config: Path = ConfigOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Draft a docs/strategies.md page for a strategy with the AI integration (owner edits it).
+    """Draft a docs/strategies.md page for a strategy with the AI integration (owner edits it).
 
     Only registered when --config enables integrations.llm and its key is present. Falls back
     to the parameter schema when the provider fails or the budget is spent.
 
-    \b
-    Example:
+    For example:
+
       kestrel strategies describe boll_revert --config configs/backtest_crypto.yaml
     """
     from kestrel import wiring
@@ -691,15 +700,17 @@ def backtest(
     json_out: bool = JsonOpt,
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Run one backtest and write its report folder.
+    """Run one backtest and write its report folder.
 
     Writes reports/<run_id>/: report.html, metrics.json, run.json, data_manifest.json, the
-    saved result, and validation.json from a quick validation (unless --no-validate). Records
-    the run in the trial ledger (state/ledger.db).
+    saved result, and validation.json: a quick validation of this run (B06), or the newest full
+    verdict when `kestrel validate` already ran on this exact config; --no-validate skips it.
+    Records the run in the trial ledger (state/ledger.db).
 
-    \b
-    Example:
+    For example:
+
       kestrel backtest --config configs/quickstart_synthetic.yaml
+
       kestrel backtest --config configs/backtest_crypto.yaml --strategy boll_revert
     """
     from kestrel import wiring
@@ -738,14 +749,15 @@ def validate(
     json_out: bool = JsonOpt,
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Run the full validation suite; writes validation.json and re-renders the report.
+    """Run the full validation suite; writes validation.json and re-renders the report.
 
     The verdict is keyed by the config fingerprint: `kestrel run` with the same config (and
     --strategy) needs a full verdict that is not fail.
 
-    \b
-    Example:
+    For example:
+
       kestrel validate --config configs/backtest_crypto.yaml
+
       kestrel validate --config configs/paper_crypto.yaml --strategy boll_revert --quick
     """
     from kestrel import wiring
@@ -780,13 +792,13 @@ def sweep(
     json_out: bool = JsonOpt,
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Grid backtests over a process pool; writes sweep.csv and heatmap.html.
+    """Grid backtests over a process pool; writes sweep.csv and heatmap.html.
 
     Every point is recorded in the trial ledger. The grid size printed at the end is the trial
     count for `kestrel validate --n-trials`.
 
-    \b
-    Example:
+    For example:
+
       kestrel sweep --config configs/backtest_crypto.yaml --param fast=5:30:5 --param slow=50:200:25
     """
     from kestrel import wiring
@@ -826,10 +838,10 @@ def report(
     ),
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Regenerate a run's report.html from its saved files, without re-running (D09).
+    """Regenerate a run's report.html from its saved files, without re-running (D09).
 
-    \b
-    Example:
+    For example:
+
       kestrel report --run-id sma_cross-crypto-20220101-20251231-1a2b3c4d
     """
     from kestrel import wiring
@@ -848,13 +860,13 @@ def explain(
     config: Path = ConfigOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Explain a backtest and its verdict in plain language with the AI integration.
+    """Explain a backtest and its verdict in plain language with the AI integration.
 
     Only registered when --config enables integrations.llm and its key is present. Falls back
     to a plain summary when the provider fails or the budget is spent. Not financial advice.
 
-    \b
-    Example:
+    For example:
+
       kestrel explain --config configs/backtest_crypto.yaml --run-id RUN_ID
     """
     from kestrel import wiring
@@ -880,13 +892,14 @@ def trials(
     state_dir: Path | None = StateDirOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Show trials per strategy (distinct parameter sets) and the latest recorded runs.
+    """Show trials per strategy (distinct parameter sets) and the latest recorded runs.
 
     The deflated Sharpe in `kestrel validate` reads these counts (I1).
 
-    \b
-    Example:
+    For example:
+
       kestrel trials
+
       kestrel trials --strategy sma_cross --json
     """
     if ctx.invoked_subcommand is not None:
@@ -919,12 +932,12 @@ def trials_reset(
     state_dir: Path | None = StateDirOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Delete a strategy's recorded trials. The deflated Sharpe then gets LESS strict.
+    """Delete a strategy's recorded trials. The deflated Sharpe then gets LESS strict.
 
     Needs --yes. Use it only when the earlier trials really do not apply any more.
 
-    \b
-    Example:
+    For example:
+
       kestrel trials reset --strategy sma_cross --yes
     """
     from kestrel import wiring
@@ -1001,7 +1014,7 @@ def run(
     ),
     show_config: bool = ShowConfigOpt,
 ) -> None:
-    r"""Start the paper loop in the foreground, or rehearse it offline with --rehearse.
+    """Start the paper loop in the foreground, or rehearse it offline with --rehearse.
 
     A real run refuses (exit 1) without a full validation verdict for this exact config and
     strategy, and with a fail verdict unless --i-understand-this-is-overfit. It takes the
@@ -1011,9 +1024,10 @@ def run(
     the config's universe and timeframe, a temporary state store, and prints a summary; it exits
     1 when broker, runner and store disagree at the end.
 
-    \b
-    Example:
+    For example:
+
       kestrel run --rehearse 7d --config configs/paper_crypto.yaml --strategy sma_cross
+
       kestrel run --config configs/paper_crypto.yaml
     """
     from kestrel import wiring
@@ -1033,7 +1047,7 @@ def run(
                 f"WARNING: starting {cfg.strategy.name} although its validation verdict is FAIL "
                 f"({gate.run_id}); --i-understand-this-is-overfit was given and logged",
                 markup=False,
-                style="bold red",
+                style="red",
             )
         secrets, clock = wiring.load_secrets(), wiring.build_clock()
         runner = wiring.build_runner(cfg, secrets, clock, config_key=config.stem)
@@ -1081,12 +1095,12 @@ def halt(
     state_dir: Path | None = StateDirOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Set the halt flag; the running loop flattens on its next check (within 30 s).
+    """Set the halt flag; the running loop flattens on its next check (within 30 s).
 
     Never creates a state database (D06).
 
-    \b
-    Example:
+    For example:
+
       kestrel halt --reason "manual stop"
     """
     from kestrel import wiring
@@ -1115,12 +1129,12 @@ def resume(
     state_dir: Path | None = StateDirOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Clear the halt flag; the reason must match the active halt's reason.
+    """Clear the halt flag; the reason must match the active halt's reason.
 
     Exits 1 when it does not match. Never creates a state database (D06).
 
-    \b
-    Example:
+    For example:
+
       kestrel resume --reason "manual stop"
     """
     from kestrel import wiring
@@ -1141,11 +1155,12 @@ def state_show(
     state_dir: Path | None = StateDirOpt,
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Print positions, cash, last cycle, halt status and recent trades (read-only).
+    """Print positions, cash, last cycle, halt status and recent trades (read-only).
 
-    \b
-    Example:
+    For example:
+
       kestrel state show
+
       kestrel state show --state-dir state --json
     """
     from kestrel import wiring
@@ -1184,10 +1199,10 @@ def state_export(
     overwrite: bool = typer.Option(False, "--overwrite", help="Replace an existing file."),
     json_out: bool = JsonOpt,
 ) -> None:
-    r"""Write a consistent single-file backup of the state database (I8), read-only on it.
+    """Write a consistent single-file backup of the state database (I8), read-only on it.
 
-    \b
-    Example:
+    For example:
+
       kestrel state export backups/kestrel-2026-12-15.db
     """
     from kestrel import wiring
