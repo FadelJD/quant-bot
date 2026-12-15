@@ -1,7 +1,7 @@
 # 30 large-cap US equities, as of 2026-11-05. Static list; survivorship bias applies.
 market: equities
 as_of: "2026-11-05"
-note: "Owner to confirm (OWNER_TODO)."
+note: "Static list, survivorship bias: companies that left the index before as_of are missing. Owner to confirm (OWNER_TODO)."
 symbols:
   - AAPL
   - MSFT
