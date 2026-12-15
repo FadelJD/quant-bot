@@ -62,3 +62,9 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 03e | 01 `config.py` | `LLMConfig.effort: Literal[...] = "low"` | applied (wave 3, with CONTRACTS row) |
 | 03e | 04b `docs/CONTRACTS.md` | "Usage store": `StateStore` and `MemoryUsageStore` implement it | passed to 04b |
 | 03e | 04c | `docs/integrations.md` from the extension guide in `docs/handoff/03e.md` | passed to 04c |
+| 03c | 04a `cli.py` (R1) | `backtest` and `validate` call `write_run_report(...)` with validation, `service.data_manifest()`, provenance and diagnostics; `report --run-id` calls `load_and_render(reports_dir / run_id)` (D09 CLI half); `backtest` runs quick validation by default (B06); pass `narrative=`/`headlines=` when integrations are on | passed to 04a |
+| 03c | 04b `scripts/smoke.py`, CONTRACTS (R2) | Flip `report-under-5mb` to required | open (apply after #11) |
+| 03c | 03b (R3) | Scheduler calls the frozen `render_live_report(store, run_id, out_path, display_tz)` | passed to 03b (already in its notes) |
+| 03c | 03a / gate (R4) | Optional Monte Carlo quantiles in the frozen validation schema | declined: the frozen schema stays; the panel already shows p05 and median drawdown |
+| 03c | 04c (R5) | Document `metrics.json` schema 2, the report sections and `kestrel report` | passed to 04c |
+| 03c | orchestrator | Re-render `docs/img/report_*.png` after 03a merges: `uv run python scripts/checks/03c.py --screenshots` | open (wave 3 gate) |

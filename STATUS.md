@@ -64,7 +64,7 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (includes a Python 3.11
 type check), `docs/orchestration/open_pr.sh <plan> <branch> "<title>"`,
-`docs/orchestration/ci_wait.sh <pr | sha:COMMIT>` (never pipe it: read its exit code). Set
+`docs/orchestration/ci_wait.sh <pr | sha:COMMIT>`. Never pipe a gate or CI wait without `set -o pipefail`: read their exit codes. Set
 `KESTREL_SCRATCH` to a scratch folder. Requests: `docs/orchestration/requests.md`.
 
 1. Wave 3 lanes 03a to 03e run from `docs/orchestration/lane_brief_template.md` plus their
