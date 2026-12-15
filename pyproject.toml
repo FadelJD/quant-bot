@@ -141,7 +141,7 @@ plugins = ["pydantic.mypy"]
 module = [
   "ccxt.*", "alpaca.*", "lightgbm.*", "sklearn.*", "plotly.*",
   "pandas_market_calendars.*", "telegram.*", "apscheduler.*", "yfinance.*",
-  "pyarrow.*", "structlog.*",
+  "pyarrow.*", "structlog.*", "anthropic.*",
 ]
 ignore_missing_imports = true
 

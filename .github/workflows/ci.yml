@@ -88,6 +88,13 @@ jobs:
         # Every step required from plan 04b, wheel build and install included; under 90 s.
         run: uv run python scripts/smoke.py
 
+      - name: README quickstart (PowerShell)
+        # 04c request: runs the README's PowerShell block line by line on the 3.12 leg
+        # (.python-version pins 3.12) and compares each first line of output with the README.
+        if: runner.os == 'Windows' && matrix.python == '3.12'
+        shell: pwsh
+        run: uv run python scripts/checks/04c.py --only quickstart --shell powershell
+
       # ------------------------------------------------------------ not enforced yet
       - name: Tests with coverage
         # Plan 05 switches this on (85% overall, 100% on backtest/, risk/, validation/).

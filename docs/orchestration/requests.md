@@ -87,3 +87,9 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 04b | 04a→orchestrator `cli.py` | `kestrel --version` exited 2 ("Missing command"): make the option eager | applied (before #04b merge; prints `kestrel 0.1.0`, exit 0) |
 | 04b | 04c | Runbook: Docker setup, `deploy/` files, health check, backups, pre-commit; mention `SECURITY.md` | passed to 04c (sent to the running lane) |
 | 04b | owner | Turn on GitHub private vulnerability reporting (`SECURITY.md` points to it) | owner check (OWNER_TODO) |
+| 04c | 04b `ci.yml` | README PowerShell quickstart step on the Windows 3.12 leg (`scripts/checks/04c.py --only quickstart --shell powershell`) | applied (after #16; first proven by the next PR's CI) |
+| 04c | orchestrator `cli.py` | `kestrel --version` eager (same as 04b's request) | applied earlier |
+| 04c | 03a/03d | `xs_rank` fails its own lookahead audit on the quickstart | investigated: D28, not a lookahead (see register); fix on `fix/d28_xs_rank_deepcopy` |
+| 04c | orchestrator | Re-render `docs/img/report_*.png` (old run id) | open (wave 4 gate) |
+| 04c | 04b `pyproject.toml` | `mypy --strict` fails without the `ai` extra: add `anthropic.*` to the mypy overrides | applied (verified: mypy clean in an environment without `[ai]`) |
+| 04c | orchestrator | Re-run `checks/04c.py` on develop after both merges | done (post-gate after #16: pass) |
