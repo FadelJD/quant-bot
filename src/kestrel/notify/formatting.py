@@ -34,7 +34,9 @@ FENCE = "```"
 ELLIPSIS = "..."
 """The final line of a message that was cut."""
 
-_TOKEN_RE = re.compile(r"\b\d{5,}:[A-Za-z0-9_-]{20,}\b")
+# No word boundary before the digits: in a Bot API URL the token follows "bot" directly
+# (https://api.telegram.org/bot<token>/...). The greedy tail takes every token character.
+_TOKEN_RE = re.compile(r"(?<!\d)\d{5,}:[A-Za-z0-9_-]{20,}")
 
 
 def tg_len(text: str) -> int:
