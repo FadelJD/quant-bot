@@ -3,70 +3,422 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>kestrel report: {{ result.strategy }} {{ result.run_id }}</title>
+<meta name="color-scheme" content="light">
+<meta name="generator" content="kestrel">
+<title>{{ title }} ({{ run_id }})</title>
 <style>
-  :root { --bg:#fff; --fg:#111; --muted:#666; --line:#e5e7eb; --pass:#16a34a; --caution:#d97706; --fail:#dc2626; }
-  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; margin:0; padding:16px; background:var(--bg); color:var(--fg); max-width:1100px; margin-inline:auto; }
-  h1 { font-size:1.4rem; margin:0 0 8px; } h2 { font-size:1.1rem; margin:24px 0 8px; border-bottom:1px solid var(--line); padding-bottom:4px; }
-  .banner { padding:14px 16px; border-radius:8px; color:#fff; font-weight:600; margin:12px 0; }
-  .banner.pass { background:var(--pass);} .banner.caution { background:var(--caution);} .banner.fail { background:var(--fail);} .banner.none { background:#6b7280; }
-  .banner ul { margin:6px 0 0; padding-left:18px; font-weight:400; }
-  table { border-collapse:collapse; width:100%; font-size:0.9rem; } th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); } th { color:var(--muted); font-weight:500; }
-  .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:8px; }
-  .kpi { border:1px solid var(--line); border-radius:8px; padding:10px; } .kpi .k { color:var(--muted); font-size:0.8rem; } .kpi .v { font-size:1.2rem; font-variant-numeric: tabular-nums; }
-  pre { background:#f6f6f6; padding:12px; overflow:auto; border-radius:6px; font-size:0.8rem; }
-  .muted { color:var(--muted); font-size:0.85rem; }
-  @media (max-width:600px) { body { padding:12px; } .grid { grid-template-columns: 1fr 1fr; } table { font-size:0.8rem; } }
+:root { --fg:#111827; --muted:#4b5563; --line:#e5e7eb; --bg:#ffffff; --soft:#f9fafb; --link:#1d4ed8;
+  --pass:#166534; --caution:#92400e; --fail:#991b1b; --none:#374151; }
+* { box-sizing:border-box; }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body { margin:0 auto; max-width:1100px; padding:16px; background:var(--bg); color:var(--fg); line-height:1.45;
+  font-family:system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size:15px; }
+h1 { font-size:1.35rem; margin:0 0 4px; }
+h2 { font-size:1.1rem; margin:28px 0 8px; padding-bottom:4px; border-bottom:1px solid var(--line); }
+h3 { font-size:1rem; margin:18px 0 6px; }
+p { margin:6px 0; }
+a { color:var(--link); }
+code { font-size:0.9em; background:rgba(0,0,0,0.06); padding:0 3px; border-radius:3px; }
+.meta { color:var(--muted); font-size:0.88rem; margin:2px 0; overflow-wrap:anywhere; }
+.muted { color:var(--muted); font-size:0.88rem; }
+nav.toc { font-size:0.85rem; margin:10px 0 4px; }
+nav.toc a { display:inline-block; margin:0 10px 4px 0; white-space:nowrap; }
+.banner { border-radius:8px; padding:14px 16px; margin:14px 0; color:#ffffff; }
+.banner.pass { background:var(--pass); } .banner.caution { background:var(--caution); }
+.banner.fail { background:var(--fail); } .banner.none { background:var(--none); }
+.banner .label { font-size:1.2rem; font-weight:700; letter-spacing:0.02em; margin:0; }
+.banner ul { margin:8px 0 0; padding-left:20px; }
+.banner li { margin:3px 0; }
+.banner code { background:rgba(255,255,255,0.18); }
+.notice { border:1px solid #d97706; background:#fffbeb; color:#78350f; border-radius:6px; padding:10px 12px; margin:10px 0; }
+.scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:8px 0; border:1px solid var(--line); border-radius:6px; }
+.scroll.tall { max-height:70vh; overflow-y:auto; }
+.scroll.tall thead th { position:sticky; top:0; z-index:1; }
+table { border-collapse:collapse; width:100%; font-size:0.88rem; font-variant-numeric:tabular-nums; }
+caption { caption-side:top; text-align:left; color:var(--muted); font-size:0.85rem; padding:8px; }
+th, td { padding:6px 8px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; white-space:nowrap; }
+thead th { background:var(--soft); color:#1f2937; font-weight:600; }
+tbody th { font-weight:500; }
+td.n, th.n, .trades td:nth-child(n+6), .trades th:nth-child(n+6) { text-align:right; }
+td.wrap { white-space:normal; min-width:12em; }
+.headline th { white-space:normal; }
+.headline .note { display:block; color:var(--muted); font-weight:400; font-size:0.8rem; }
+.provisional td.value { color:var(--muted); font-style:italic; }
+.tag { display:inline-block; font-size:0.75rem; font-weight:700; padding:1px 6px; border-radius:4px; border:1px solid currentColor; }
+.tag.provisional { color:var(--none); }
+.heat td { text-align:right; color:#111827; }
+.heat td.empty { background:#ffffff; }
+.heat td.total { font-weight:600; background:var(--soft); }
+.heat td.invalid { color:var(--muted); background:repeating-linear-gradient(45deg,#f3f4f6,#f3f4f6 4px,#e5e7eb 4px,#e5e7eb 8px); }
+.heat td.chosen { outline:2px solid #111827; outline-offset:-2px; font-weight:700; }
+.chart { width:100%; min-height:220px; }
+.chart-fallback { color:var(--muted); font-size:0.85rem; padding:12px; }
+pre { background:var(--soft); border:1px solid var(--line); border-radius:6px; padding:10px; overflow:auto; font-size:0.78rem; max-height:480px; margin:8px 0; }
+th button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; text-align:left; }
+th[aria-sort="ascending"] button::after { content:" \25B2"; }
+th[aria-sort="descending"] button::after { content:" \25BC"; }
+.ok { color:var(--pass); font-weight:700; } .warn { color:var(--caution); font-weight:700; } .bad { color:var(--fail); font-weight:700; }
+details { margin:8px 0; } summary { cursor:pointer; color:var(--link); }
+footer { margin:32px 0 8px; padding-top:8px; border-top:1px solid var(--line); color:var(--muted); font-size:0.8rem; }
+@media (max-width:600px) {
+  body { padding:12px; font-size:14px; }
+  h1 { font-size:1.15rem; }
+  th, td { padding:5px 6px; }
+  .banner { padding:12px; }
+}
 </style>
 </head>
 <body>
-<h1>kestrel: {{ result.strategy }} <span class="muted">{{ result.run_id }}</span></h1>
-<p class="muted">Generated {{ generated_at }} (UTC), displayed in {{ display_tz }}. Paper research only; nothing here is financial advice.</p>
-
+<header>
+<h1>{{ title }}</h1>
+<p class="meta">Run <code>{{ run_id }}</code> · {{ market }} · {{ timeframe }} · params {{ params }}</p>
+<p class="meta">Bars {{ start }} to {{ end }} ({{ n_bars }} bars). Times shown in {{ display_tz }}; stored values are UTC.</p>
+<p class="meta">Paper research only. This report states numbers; it does not recommend trades.</p>
+<nav class="toc" aria-label="Sections">
+<a href="#verdict">Verdict</a><a href="#metrics">Metrics</a><a href="#equity">Equity</a><a href="#monthly">Monthly</a><a href="#regimes">Regimes</a><a href="#trades">Trades</a><a href="#sensitivity">Sensitivity</a><a href="#walk-forward">Walk-forward</a><a href="#monte-carlo">Monte Carlo</a><a href="#robustness">Robustness</a><a href="#config">Config</a><a href="#manifest">Data</a><a href="#provenance">Provenance</a>
+</nav>
+</header>
+<main>
+<section id="verdict" class="banner {{ verdict }}" aria-labelledby="verdict-label">
+<p class="label" id="verdict-label">Validation verdict: {{ verdict_text }}</p>
 {% if validation %}
-<div class="banner {{ validation.verdict }}">Validation verdict: {{ validation.verdict | upper }}
-  <ul>{% for r in validation.reasons %}<li>{{ r }}</li>{% endfor %}</ul>
+{% if validation.quick %}<p>Quick validation (reduced resamples and windows).</p>{% endif %}
+{% if validation.reasons %}
+<ul>
+{% for r in validation.reasons %}<li>{{ r }}</li>
+{% endfor %}
+</ul>
+{% else %}
+<p>Every check is inside its threshold.</p>
+{% endif %}
+{% if kind == "paper trading" %}<p>Verdict of validation run <code>{{ validation.run_id }}</code> for this strategy's configuration.</p>{% endif %}
+{% else %}
+{% if kind == "paper trading" %}
+<p>No validation verdict is attached to this paper run. Every number below is provisional.</p>
+{% else %}
+<p>No validation verdict for this run. Every number below is provisional: a backtest number without a validation verdict is not to be trusted. Run <code>kestrel validate</code> with the same config to get one.</p>
+{% endif %}
+{% endif %}
+{% if validation_note %}<p>Note: {{ validation_note }}.</p>{% endif %}
+</section>
+{% for b in banners %}
+<div class="notice" role="note"><strong>Notice:</strong> {{ b }}</div>
+{% endfor %}
+
+<section aria-labelledby="metrics">
+<h2 id="metrics">Headline metrics{% if provisional %} <span class="tag provisional">provisional: not validated</span>{% endif %}</h2>
+<div class="scroll">
+<table class="headline{% if provisional %} provisional{% endif %}">
+<caption>{% if provisional %}Provisional numbers: no validation verdict for this run.{% else %}Numbers of this run; the verdict above applies to them.{% endif %} Round-trip figures use FIFO matching.</caption>
+<thead><tr><th scope="col">Metric</th><th scope="col" class="n">Value</th></tr></thead>
+<tbody>
+{% for row in headline %}
+<tr><th scope="row">{{ row.label }}{% if row.note %}<span class="note">{{ row.note }}</span>{% endif %}</th><td class="n value">{{ row.value }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if halts %}
+<details>
+<summary>Risk halts recorded ({{ halts|length }}{% if halts|length == 50 %}, first 50 shown{% endif %})</summary>
+<div class="scroll">
+<table>
+<thead><tr><th scope="col">Time</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+{% for h in halts %}
+<tr><td>{{ h.ts }}</td><td>{{ h.reason }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+</details>
+{% endif %}
+</section>
+
+<section aria-labelledby="equity">
+<h2 id="equity">Equity curve and drawdown</h2>
+{% if has_equity %}
+<div id="kestrel-chart-equity" class="chart" role="img" aria-label="Equity curve with its running peak; the shaded gap between them is the drawdown, also plotted in the lower panel."><p class="chart-fallback">Interactive chart; it needs JavaScript.</p></div>
+<p class="muted">Blue: equity. Dotted grey: running peak; the red shading between them is the drawdown, also shown in the lower panel.{% if equity_note %} {{ equity_note }}{% endif %}</p>
+{% else %}
+<p class="muted">No equity recorded.</p>
+{% endif %}
+</section>
+
+<section aria-labelledby="monthly">
+<h2 id="monthly">Monthly returns</h2>
+{% if monthly %}
+<div class="scroll">
+<table class="heat">
+<caption>Compounded return per calendar month (UTC months); green above zero, red below, deeper colour for larger moves (full scale {{ monthly.scale }}).</caption>
+<thead><tr><th scope="col">Year</th>{% for m in monthly.months %}<th scope="col" class="n">{{ m }}</th>{% endfor %}<th scope="col" class="n">Year</th></tr></thead>
+<tbody>
+{% for row in monthly.rows %}
+<tr><th scope="row">{{ row.year }}</th>{% for c in row.cells %}<td class="{{ c.c }}"{% if c.s %} style="{{ c.s }}"{% endif %}>{{ c.t }}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
+</table>
 </div>
 {% else %}
-<div class="banner none">No validation verdict. Run <code>kestrel validate</code>; a backtest number without a verdict is not to be trusted.</div>
+<p class="muted">Not enough bars for monthly returns.</p>
 {% endif %}
+</section>
 
-<h2>Headline metrics</h2>
-<div class="grid">
-{% for k in ["total_return","cagr","sharpe","sortino","max_drawdown","calmar","volatility","hit_rate","profit_factor","n_trades","turnover_annual","exposure","fees_pct_of_gross_pnl","clamped_shorts"] %}
-  <div class="kpi"><div class="k">{{ k }}</div><div class="v">{% set v = metrics[k] %}{% if v is number and k in ["total_return","cagr","max_drawdown","volatility","hit_rate","exposure","fees_pct_of_gross_pnl"] %}{{ "%.2f%%" | format(v*100) }}{% elif v is number %}{{ "%.3g" | format(v) }}{% else %}{{ v }}{% endif %}</div></div>
+<section aria-labelledby="regimes">
+<h2 id="regimes">Performance by regime</h2>
+{% if regimes %}
+<div class="scroll">
+<table>
+<caption>Portfolio returns grouped by the regime label of each bar.</caption>
+<thead><tr><th scope="col">Regime</th><th scope="col">State</th><th scope="col" class="n">Sharpe</th><th scope="col" class="n">Total return</th><th scope="col" class="n">Bars</th></tr></thead>
+<tbody>
+{% for r in regimes %}
+<tr><th scope="row">{{ r.regime }}</th><td>{{ r.state }}</td><td class="n">{{ r.sharpe }}</td><td class="n">{{ r.total_return }}</td><td class="n">{{ r.bars }}</td></tr>
 {% endfor %}
+</tbody>
+</table>
 </div>
+{% else %}
+<p class="muted">No regime labels recorded for this run.</p>
+{% endif %}
+</section>
 
-{% for title, html in figures %}
-<h2>{{ title }}</h2>
-{{ html | safe }}
+<section aria-labelledby="trades">
+<h2 id="trades">Trade list</h2>
+<p class="muted">{{ trades.total }} fills, {{ n_round_trips }} FIFO round trips. Select a column heading to sort.{% if trades.note %} {{ trades.note }}{% endif %}</p>
+{% if trades.rows %}
+<div class="scroll tall" tabindex="0" role="region" aria-label="Trade list, scrollable">
+<table class="sortable trades">
+<thead><tr>{% for c in trades.columns %}<th scope="col" data-type="{{ c.type }}"><button type="button">{{ c.label }}</button></th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in trades.rows %}
+<tr>{% for c in row %}<td>{{ c }}</td>{% endfor %}</tr>
 {% endfor %}
-
-{% if metrics.by_regime %}
-<h2>Performance by regime</h2>
-<table><tr><th>regime</th><th>sharpe</th><th>total return</th><th>bars</th></tr>
-{% for k, v in metrics.by_regime.items() %}<tr><td>{{ k }}</td><td>{{ "%.2f" | format(v.sharpe) }}</td><td>{{ "%.2f%%" | format(v.total_return*100) }}</td><td>{{ v.n_bars | int }}</td></tr>{% endfor %}
+</tbody>
 </table>
+</div>
+{% else %}
+<p class="muted">No fills.</p>
 {% endif %}
+</section>
 
-{% if validation and validation.walk_forward.windows %}
-<h2>Walk-forward</h2>
-<table><tr><th>IS</th><th>OOS</th><th>IS Sharpe</th><th>OOS Sharpe</th></tr>
-{% for w in validation.walk_forward.windows %}<tr><td>{{ w.is_start[:10] }} to {{ w.is_end[:10] }}</td><td>{{ w.oos_start[:10] }} to {{ w.oos_end[:10] }}</td><td>{{ "%.2f" | format(w.is_sharpe) }}</td><td>{{ "%.2f" | format(w.oos_sharpe) }}</td></tr>{% endfor %}
+<section aria-labelledby="sensitivity">
+<h2 id="sensitivity">Parameter sensitivity</h2>
+{% if validation and validation.sensitivity %}
+{% set s = validation.sensitivity %}
+<p>Sharpe at the chosen parameters {{ s.centre }}; lowest neighbour {{ s.min_neighbour }}. {% if s.sharp_peak %}<span class="warn">Sharp peak: a neighbour loses more than the allowed share of the Sharpe.</span>{% else %}<span class="ok">No sharp peak.</span>{% endif %}</p>
+{% if s.grid %}
+<div class="scroll">
+<table class="heat">
+<caption>Sharpe on the grid around the chosen point (outlined). Rows: {{ s.grid.y_axis }}; columns: {{ s.grid.x_axis }}. "invalid" marks a skipped parameter combination.</caption>
+<thead><tr><th scope="col">{{ s.grid.y_axis }} \ {{ s.grid.x_axis }}</th>{% for x in s.grid.xs %}<th scope="col" class="n">{{ x }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for row in s.grid.rows %}
+<tr><th scope="row">{{ row.y }}</th>{% for c in row.cells %}<td class="{{ c.c }}"{% if c.s %} style="{{ c.s }}"{% endif %}>{{ c.t }}{% if "chosen" in c.c %} (chosen){% endif %}</td>{% endfor %}</tr>
+{% endfor %}
+</tbody>
 </table>
-<p class="muted">OOS/IS ratio {{ "%.2f" | format(validation.walk_forward.oos_is_ratio) }}; {{ "%.0f%%" | format(validation.walk_forward.fraction_positive*100) }} of windows positive out of sample.</p>
-<h2>Monte Carlo and bootstrap</h2>
-<p>Trade-order shuffle: 5th percentile max drawdown {{ "%.2f%%" | format(validation.monte_carlo.p05_max_drawdown*100) }}, probability of ruin {{ "%.1f%%" | format(validation.monte_carlo.probability_of_ruin*100) }}. Block-bootstrap 95% CI on Sharpe: {{ "%.2f" | format(validation.bootstrap.ci_low) }} to {{ "%.2f" | format(validation.bootstrap.ci_high) }}. Deflated Sharpe probability {{ "%.3f" | format(validation.deflated_sharpe.dsr) }} over {{ validation.deflated_sharpe.n_trials | int }} trial(s).</p>
+</div>
+{% elif s.list %}
+<div class="scroll">
+<table class="heat">
+<caption>Sharpe at each evaluated parameter set (chosen point outlined).</caption>
+<thead><tr><th scope="col">Parameters</th><th scope="col" class="n">Sharpe</th></tr></thead>
+<tbody>
+{% for p in s.list %}
+<tr><th scope="row">{{ p.params }}</th><td class="{{ p.sharpe.c }}"{% if p.sharpe.s %} style="{{ p.sharpe.s }}"{% endif %}>{{ p.sharpe.t }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No sensitivity points were reported.</p>
 {% endif %}
+{% else %}
+<p class="muted">Not available: no validation of this run.</p>
+{% endif %}
+</section>
 
-<h2>Trades (first 500)</h2>
-<table><tr><th>signal</th><th>fill</th><th>symbol</th><th>side</th><th>qty</th><th>price</th><th>fee</th><th>slippage</th><th>reason</th><th>realised</th></tr>
-{% for t in trades %}<tr><td>{{ t.ts_signal }}</td><td>{{ t.ts_fill }}</td><td>{{ t.symbol }}</td><td>{{ t.side }}</td><td>{{ "%.4f" | format(t.qty) }}</td><td>{{ "%.2f" | format(t.price) }}</td><td>{{ "%.2f" | format(t.fee) }}</td><td>{{ "%.2f" | format(t.slippage_cost) }}</td><td>{{ t.reason }}</td><td>{{ "%.2f" | format(t.realised_pnl) }}</td></tr>{% endfor %}
+<section aria-labelledby="walk-forward">
+<h2 id="walk-forward">Walk-forward</h2>
+{% if validation and validation.walk_forward %}
+{% set w = validation.walk_forward %}
+<p>Mode {{ w.mode }}. Mean in-sample Sharpe {{ w.is_mean }}, mean out-of-sample Sharpe {{ w.oos_mean }}, out-of-sample to in-sample ratio {{ w.ratio }}; {{ w.positive }} of windows had a positive out-of-sample return.</p>
+<div class="scroll">
+<table>
+<caption>One row per window: tuned in sample, evaluated on the following out-of-sample part.</caption>
+<thead><tr><th scope="col">#</th><th scope="col">In sample</th><th scope="col">Out of sample</th><th scope="col" class="n">IS Sharpe</th><th scope="col" class="n">OOS Sharpe</th><th scope="col" class="n">OOS return</th><th scope="col">Params</th></tr></thead>
+<tbody>
+{% for r in w.windows %}
+<tr><th scope="row">{{ r.n }}</th><td>{{ r.is_window }}</td><td>{{ r.oos_window }}</td><td class="n">{{ r.is_sharpe }}</td><td class="n">{{ r.oos_sharpe }}</td><td class="n">{{ r.oos_return }}</td><td>{{ r.params }}</td></tr>
+{% endfor %}
+</tbody>
 </table>
+</div>
+{% else %}
+<p class="muted">Not available: no validation of this run.</p>
+{% endif %}
+</section>
 
-<h2>Configuration</h2>
-<pre>{{ result.config | tojson(indent=2) }}</pre>
-{% if manifest %}<h2>Data manifest</h2><pre>{{ manifest | tojson(indent=2) }}</pre>{% endif %}
+<section aria-labelledby="monte-carlo">
+<h2 id="monte-carlo">Monte Carlo drawdown distribution</h2>
+{% if validation and validation.monte_carlo %}
+{% set mc = validation.monte_carlo %}
+<p>The order of {{ mc.n }} round trips was shuffled many times. Median maximum drawdown {{ mc.median }}; 5th percentile (the bad tail) {{ mc.p05 }}; probability of reaching {{ mc.limit }}: {{ mc.ruin }}.</p>
+{% if has_mc_chart %}
+<div id="kestrel-chart-montecarlo" class="chart" role="img" aria-label="Maximum drawdown of this run against the Monte Carlo median and 5th percentile, with the risk limit."><p class="chart-fallback">Interactive chart; it needs JavaScript.</p></div>
+{% endif %}
+{% else %}
+<p class="muted">Not available: no validation of this run.</p>
+{% endif %}
+</section>
+
+<section aria-labelledby="robustness">
+<h2 id="robustness">Robustness checks</h2>
+{% if validation %}
+{% set r = validation.robustness %}
+<h3>Deflated Sharpe and trial count</h3>
+<p>Deflated Sharpe probability <strong>{{ r.dsr }}</strong> over <strong>{{ r.n_trials }}</strong> trial(s), counted from {{ r.trials_source }}. Probability the Sharpe beats zero {{ r.psr }}; selection-adjusted threshold Sharpe {{ r.sr_star }} per bar; variance of trial Sharpes {{ r.sharpe_variance }}.</p>
+<h3>Cost stress</h3>
+{% if r.cost %}
+<div class="scroll">
+<table>
+<thead><tr><th scope="col">Run</th><th scope="col" class="n">Sharpe</th></tr></thead>
+<tbody>
+{% for c in r.cost.rows %}
+<tr><th scope="row">{{ c.label }}</th><td class="n">{{ c.sharpe }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<p>Flag: <span class="{{ {'ok': 'ok', 'caution': 'warn', 'fail': 'bad'}.get(r.cost.flag, '') }}">{{ r.cost.flag }}</span>.</p>
+{% else %}
+<p class="muted">Not reported by this validation file.</p>
+{% endif %}
+<h3>Lookahead audit</h3>
+{% if r.audit %}
+<p class="{{ 'ok' if r.audit.passed else 'bad' }}">{{ r.audit.text }}</p>
+{% else %}
+<p class="muted">Not reported by this validation file.</p>
+{% endif %}
+<h3>Bootstrap and memorisation</h3>
+<p>Block-bootstrap Sharpe {{ r.boot_sharpe }}, 95% interval {{ r.boot_low }} to {{ r.boot_high }} ({{ r.boot_n }} observations).</p>
+<p>Memorisation test: {% if r.memo_flagged %}<span class="bad">flagged</span>{% else %}<span class="ok">not flagged</span>{% endif %}; resampled paths keep {{ r.memo_retained }} of the Sharpe ({{ r.memo_sharpes or "n/a" }}).{% if r.memo_reason %} {{ r.memo_reason }}{% endif %}</p>
+<p>Plausibility: {% if r.implausible %}<span class="bad">implausible</span> {{ r.implausible_reason }}{% else %}<span class="ok">within plausible bounds</span>{% endif %}.</p>
+{% else %}
+<p class="muted">Not available: no validation of this run.</p>
+{% endif %}
+</section>
+
+<section aria-labelledby="config">
+<h2 id="config">Configuration</h2>
+<pre>{{ config_dump }}</pre>
+</section>
+
+<section aria-labelledby="manifest">
+<h2 id="manifest">Data manifest</h2>
+{% if manifest and manifest.rows %}
+<div class="scroll">
+<table>
+<caption>Every series the run read, with its content hash.</caption>
+<thead><tr><th scope="col">Series</th><th scope="col">Source</th><th scope="col" class="n">Rows</th><th scope="col">First bar</th><th scope="col">Last bar</th><th scope="col">SHA-256</th><th scope="col" class="n">Filled bars</th></tr></thead>
+<tbody>
+{% for m in manifest.rows %}
+<tr><th scope="row">{{ m.series }}</th><td>{{ m.source }}</td><td class="n">{{ m.rows }}</td><td>{{ m.first }}</td><td>{{ m.last }}</td><td><code title="{{ m.sha_full }}">{{ m.sha256 }}</code></td><td class="n">{{ m.filled }}</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% elif manifest and manifest.dump %}
+<pre>{{ manifest.dump }}</pre>
+{% else %}
+<p class="muted">No data manifest was recorded for this run.</p>
+{% endif %}
+</section>
+
+<section aria-labelledby="provenance">
+<h2 id="provenance">Provenance</h2>
+{% if provenance %}
+<div class="scroll">
+<table>
+<caption>What code, configuration and data produced this run (run.json).</caption>
+<tbody>
+{% for p in provenance %}
+<tr><th scope="row">{{ p.label }}</th><td class="wrap"><code>{{ p.value }}</code></td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% else %}
+<p class="muted">No run.json was recorded for this run.</p>
+{% endif %}
+</section>
+</main>
+<footer>
+<p>kestrel {{ kind }} report for <code>{{ run_id }}</code>. Rendered from the run's files with no wall-clock time, so a re-render gives the same bytes. Charts: plotly.js {{ plotly_version }} basic bundle (MIT licence), embedded; the page makes no network requests.</p>
+</footer>
+<script>
+(function () {
+  var tables = document.querySelectorAll("table.sortable");
+  Array.prototype.forEach.call(tables, function (table) {
+    var heads = table.querySelectorAll("thead th");
+    var body = table.tBodies[0];
+    Array.prototype.forEach.call(body.rows, function (r, i) { r.setAttribute("data-i", String(i)); });
+    Array.prototype.forEach.call(heads, function (th, col) {
+      var button = th.querySelector("button");
+      if (!button) { return; }
+      button.addEventListener("click", function () {
+        var asc = th.getAttribute("aria-sort") !== "ascending";
+        Array.prototype.forEach.call(heads, function (h) { h.removeAttribute("aria-sort"); });
+        th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+        var type = th.getAttribute("data-type");
+        var key = function (r) {
+          if (type === "time") { return parseInt(r.getAttribute("data-i"), 10); }
+          var t = r.cells[col].textContent;
+          return type === "num" ? parseFloat(t.replace(/,/g, "")) : t;
+        };
+        var rows = Array.prototype.slice.call(body.rows);
+        rows.sort(function (a, b) {
+          var x = key(a), y = key(b), c;
+          if (type === "text") { c = x < y ? -1 : (x > y ? 1 : 0); }
+          else { c = isNaN(x) ? (isNaN(y) ? 0 : 1) : (isNaN(y) ? -1 : x - y); }
+          return asc ? c : -c;
+        });
+        rows.forEach(function (r) { body.appendChild(r); });
+      });
+    });
+  });
+})();
+</script>
+{% if figures %}
+{% for f in figures %}
+<script type="application/json" class="kestrel-figure" data-target="{{ f.id }}">{{ f.json|safe }}</script>
+{% endfor %}
+<script type="application/json" id="kestrel-plotly-config">{{ plotly_config|safe }}</script>
+<script>
+{{ plotly_js|safe }}
+</script>
+<script>
+(function () {
+  var config = JSON.parse(document.getElementById("kestrel-plotly-config").textContent);
+  var nodes = document.querySelectorAll("script.kestrel-figure");
+  var pending = [];
+  Array.prototype.forEach.call(nodes, function (node) {
+    var target = document.getElementById(node.getAttribute("data-target"));
+    if (!target || !window.Plotly) { return; }
+    var fig = JSON.parse(node.textContent);
+    if (fig.series) {
+      var peak = [], dd = [], top = -Infinity;
+      fig.series.equity.forEach(function (v) { top = Math.max(top, v); peak.push(top); dd.push(top > 0 ? v / top - 1 : 0); });
+      fig.data[0].y = peak; fig.data[1].y = fig.series.equity; fig.data[2].y = dd;
+      fig.data.forEach(function (t) { t.x = fig.series.x; });
+    }
+    target.textContent = "";
+    pending.push(window.Plotly.newPlot(target, fig.data, fig.layout, config));
+  });
+  Promise.all(pending).then(function () { document.body.setAttribute("data-charts", String(pending.length)); });
+})();
+</script>
+{% endif %}
 </body>
 </html>
