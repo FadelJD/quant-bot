@@ -219,6 +219,8 @@ Close it there and cite the id in the handoff note.
 | D27 | CI fails at its first step because `setup-uv` caching needs a committed `uv.lock` (brief) | 01 |
 | D28 | `xs_rank` cannot be deep-copied (it stored the `lightgbm` module), so windowed re-runs fall back to `load_state`; the lookahead audit's recorder then keeps earlier runs' targets and reports a false lookahead (found by 04c, 2026-12-15) | orchestrator fix (PR #17); named test in 05 |
 | D29 | `run_id_for`, the backtest result's config and the live store's config row used `model_dump(mode="json")`, which writes Windows paths with backslashes: the same config gave a different run id on Windows (found by the README PowerShell CI step, 2026-12-15) | orchestrator fix (PR #18); named test in 05 |
+| D30 | An `AdapterError` in step 5 after a fill persisted the step-1 (pre-trade) positions snapshot with that fill, a mixed state the spec forbids; the next cycle reported a false `reconcile_drift` (found by 05g) | orchestrator fix after 05g merges, with a named test |
+| D31 | `kestrel run --rehearse --strategy xs_rank` wrote model files into the project's `artifacts/models` instead of the rehearsal's temporary folder (found by 05g) | orchestrator fix after 05g merges, with a named test |
 
 A defect is **closed** only when a named test or check would fail if it came back. Otherwise it is
 **deferred**, with the reason (brief).
