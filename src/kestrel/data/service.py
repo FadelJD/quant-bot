@@ -252,7 +252,7 @@ class DataService:
         cov_from = min(a for _, a, _ in plans)
         cov_to = max(b for _, _, b in plans)
         if not new.empty:
-            new = new[~new.index.duplicated(keep="last")]
+            new = new[~new.index.duplicated(keep="last")].sort_index()
             idx = pd.DatetimeIndex(new.index)
             keep = idx <= pd.Timestamp(e_eff)
             if not cached.empty:

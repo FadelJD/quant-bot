@@ -156,14 +156,15 @@ def find_gaps(index: pd.DatetimeIndex, timeframe: str, market: str) -> GapReport
 def check_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
     """Structural checks only (no gap policy); used before anything is written to the cache.
 
-    Checks: required columns, UTC-aware unique index, no NaN prices, no non-positive prices,
-    no negative volume, ``low <= min(open, close)`` and ``max(open, close) <= high``.
+    Checks: required columns, UTC-aware unique index in time order, no NaN prices, no
+    non-positive prices, no negative volume, ``low <= min(open, close)`` and
+    ``max(open, close) <= high``.
 
     Args:
         frame: Candidate frame.
 
     Returns:
-        A clean copy sorted by time with float64 OHLCV columns.
+        A clean copy with float64 OHLCV columns.
 
     Raises:
         DataError: On any violation, naming the first offending timestamp where possible.
@@ -182,7 +183,9 @@ def check_ohlcv(frame: pd.DataFrame) -> pd.DataFrame:
         dup = out.index[out.index.duplicated()][0]
         raise DataError(f"duplicate timestamp at {dup}")
     if not out.index.is_monotonic_increasing:
-        out = out.sort_index()
+        idx = pd.DatetimeIndex(out.index)
+        first = idx[1:][idx[1:] < idx[:-1]][0]
+        raise DataError(f"timestamps not in time order at {first}")
     for col in OHLCV_COLUMNS:
         out[col] = out[col].astype("float64")
     prices = out[["open", "high", "low", "close"]]
@@ -249,7 +252,7 @@ def validate_ohlcv(
             True, all ``False`` when nothing was filled.
 
     Returns:
-        A clean copy sorted by time with float64 price columns.
+        A clean copy with float64 price columns.
 
     Raises:
         DataError: On any violation, naming the first offending timestamp where possible.
