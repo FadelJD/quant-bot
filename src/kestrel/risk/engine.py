@@ -388,37 +388,47 @@ class RiskEngine:
             state: A dictionary from :meth:`state`, possibly through JSON.
 
         Raises:
-            ValueError: If the schema version is not :data:`STATE_SCHEMA_VERSION` or a field is
-                malformed. Nothing is changed in that case.
+            ValueError: If the schema version is not :data:`STATE_SCHEMA_VERSION`, or a field is
+                missing or malformed (an equity that is not finite included). Nothing is changed
+                in that case.
         """
         version = state.get("schema_version")
         if version != STATE_SCHEMA_VERSION:
             raise ValueError(f"risk state schema_version {version!r} is not {STATE_SCHEMA_VERSION}")
-        h = state.get("halt") or {}
-        since = h.get("since")
-        halt = (
-            HaltState(
-                True,
-                str(h.get("reason", "")),
-                ensure_utc(datetime.fromisoformat(str(since))) if since else None,
-                bool(h.get("until_next_day", False)),
-                _kind(h.get("kind")),
+        # Parse every field before changing anything, so a bad one leaves the engine as it was.
+        try:
+            h = state.get("halt") or {}
+            since = h.get("since")
+            halt = (
+                HaltState(
+                    True,
+                    str(h.get("reason", "")),
+                    ensure_utc(datetime.fromisoformat(str(since))) if since else None,
+                    bool(h.get("until_next_day", False)),
+                    _kind(h.get("kind")),
+                )
+                if h.get("halted")
+                else HaltState(False)
             )
-            if h.get("halted")
-            else HaltState(False)
-        )
-        sod_date = state.get("sod_date")
-        log = [Breach.from_dict(dict(b)) for b in state.get("breaches", [])]
-        peak, sod, last = (
-            float(state["peak_equity"]),
-            float(state["sod_equity"]),
-            float(state["last_equity"]),
-        )
+            sod_date = state.get("sod_date")
+            day = date.fromisoformat(str(sod_date)) if sod_date else None
+            log = [Breach.from_dict(dict(b)) for b in state.get("breaches", [])]
+            peak, sod, last = (
+                float(state[k]) for k in ("peak_equity", "sod_equity", "last_equity")
+            )
+            streak, skips, shorts = (
+                int(state.get(k, 0))
+                for k in ("consecutive_adapter_errors", "stale_skips", "clamped_shorts")
+            )
+        except (KeyError, TypeError, ValueError, AttributeError, ConfigError) as exc:
+            raise ValueError(f"malformed risk state: {exc}") from exc
+        if not all(math.isfinite(v) for v in (peak, sod, last)):
+            raise ValueError(f"risk state equity is not finite: {peak}, {sod}, {last}")
         self.peak_equity, self.sod_equity, self.last_equity = peak, sod, last
-        self.sod_date = date.fromisoformat(str(sod_date)) if sod_date else None
+        self.sod_date = day
         self._halt = halt
-        self.consecutive_adapter_errors = int(state.get("consecutive_adapter_errors", 0))
-        self.stale_skips = int(state.get("stale_skips", 0))
-        self.clamped_shorts = int(state.get("clamped_shorts", 0))
+        self.consecutive_adapter_errors = streak
+        self.stale_skips = skips
+        self.clamped_shorts = shorts
         self.breach_log = log
         self.breaches = [(b.ts, b.reason) for b in log]
