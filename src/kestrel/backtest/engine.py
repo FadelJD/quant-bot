@@ -437,6 +437,11 @@ class Backtester:
             raise ConfigError("backtest needs at least one symbol with data")
         self.cfg = cfg
         self.strategy = strategy
+        # Strategies that persist artefacts per run (xs_rank's models) learn the run id before the
+        # snapshot below, so windowed re-runs built from the snapshot keep the binding.
+        bind = getattr(strategy, "bind_run", None)
+        if callable(bind):
+            bind(run_id)
         self.frames = frames
         self.symbols = tuple(sorted(frames))
         given = dict(meta or {})

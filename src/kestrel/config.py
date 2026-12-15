@@ -257,6 +257,8 @@ class LLMConfig(_Strict):
     model: str | None = None
     monthly_token_budget: int = 200_000
     max_output_tokens: int = 800
+    effort: Literal["low", "medium", "high", "xhigh", "max"] = "low"
+    """Reasoning effort sent to the provider; ``low`` suits short summaries."""
     price_table: dict[str, ModelPrice] = Field(default_factory=dict)
     """Model id -> price. Empty by default: kestrel ships no prices as facts."""
 
