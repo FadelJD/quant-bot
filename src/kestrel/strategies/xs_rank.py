@@ -675,7 +675,8 @@ class XsRank(Strategy):
 
         Raises:
             ConfigError: The state is malformed (unknown version, negative or non-integer
-                counters, weights outside ``[0, 1]`` or summing above 1).
+                counters, a book that is not an object, weights outside ``[0, 1]`` or summing
+                above 1).
         """
 
         def opt_int(key: str) -> int | None:
@@ -689,8 +690,13 @@ class XsRank(Strategy):
         version = s.get("version", STATE_VERSION)
         if version != STATE_VERSION:
             raise ConfigError(f"xs_rank state: version {version!r}, expected {STATE_VERSION}")
+        book = s.get("current")
+        if book is None:
+            book = {}
+        if not isinstance(book, dict):
+            raise ConfigError(f"xs_rank state: 'current' must be an object, got {book!r}")
         current: dict[str, float] = {}
-        for sym, w in dict(s.get("current") or {}).items():
+        for sym, w in book.items():
             ok = isinstance(w, int | float) and not isinstance(w, bool)
             wf = float(w) if ok else math.nan
             if not math.isfinite(wf) or not 0.0 <= wf <= 1.0:
