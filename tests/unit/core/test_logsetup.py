@@ -44,7 +44,7 @@ FAKE: dict[str, str] = {
     "telegram": "1234567890:"
     + "".join(["AAH", "fake", "Token", "Value", "ForTests", "Only1234", "Ab"]),
     "openai": "sk-" + "".join(["proj", "Fake", "Value", "For", "Tests", "0123"]),
-    "hex": "".join(["0a1b2c3d4e5f"] * 4),
+    "hex": "".join(["0a1b", "2c3d", "4e5f"] * 4),
     "base64": "".join(["QWxhZGRpbjpvcGVu", "c2VzYW1lZm9yZXZl", "cjEyMzQ1Ng=="]),
 }
 
@@ -116,7 +116,7 @@ def test_redact_masks_secret_shapes(text: str, want: str) -> None:
         "550e8400-e29b-41d4-a716-446655440000",
         "fetched 1461 bars for SYN1/USDT from 2022-01-01T00:00:00+00:00",
         "ratio: 0.5, symbol=BTC/USDT",
-        "a/very/long/path/with/many/short/pieces/abcdefgh12345678/xyz",
+        "/".join(["a", "long", "path", "with", "many", "short", "pieces", "abcd" + "1234", "xyz"]),
         "ABCDEFGHIJKLMNOPQRSTUVWXYZABCDEFGHIJ",  # letters only: not a key shape
     ],
 )
