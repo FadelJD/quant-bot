@@ -78,8 +78,13 @@ class _RecordingStrategy(Strategy):
         return self._inner.state()
 
     def load_state(self, s: dict[str, Any]) -> None:
-        """Restore the wrapped strategy's state."""
+        """Restore the wrapped strategy's state and forget the targets of earlier runs.
+
+        The engine calls this to reset a strategy it cannot deep-copy; keeping old records would
+        compare one window's targets with another's and report a lookahead that is not there (D28).
+        """
         self._inner.load_state(s)
+        self.records = []
 
 
 @dataclass(frozen=True)

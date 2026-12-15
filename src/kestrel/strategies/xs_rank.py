@@ -281,7 +281,7 @@ class XsRank(Strategy):
             ConfigError: LightGBM is not installed (the message says ``install kestrel[ml]``),
                 or ``requires`` do not match the feature registry.
         """
-        self._lgb = _lightgbm()
+        _lightgbm()  # fail fast with the install hint; the module is never stored (see _lgb)
         super().__init__(params, timeframe=timeframe, universe=universe)
         self._run_id = self._default_run_id()
         self._booster: Any | None = None
@@ -422,6 +422,15 @@ class XsRank(Strategy):
         return data.reset_index(drop=True)
 
     # ------------------------------------------------------------------ training
+
+    @property
+    def _lgb(self) -> Any:
+        """The LightGBM module, looked up on use.
+
+        Never stored on the instance: a module cannot be deep-copied, and the engine deep-copies
+        a strategy to give every windowed re-run a pristine one (D28).
+        """
+        return _lightgbm()
 
     def _lgb_params(self) -> dict[str, Any]:
         p = self.params
