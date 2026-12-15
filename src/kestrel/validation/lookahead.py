@@ -95,9 +95,16 @@ class AuditResult:
 def _targets_frame(
     records: list[tuple[datetime, dict[str, float]]], symbols: tuple[str, ...]
 ) -> pd.DataFrame:
-    index = pd.DatetimeIndex([pd.Timestamp(ts) for ts, _ in records])
+    index = pd.DatetimeIndex([pd.Timestamp(ts) for ts, _ in records], tz="UTC")
     rows = [[t.get(s, 0.0) for s in symbols] for _, t in records]
     return pd.DataFrame(rows, index=index, columns=list(symbols), dtype=float)
+
+
+def _first_tradable(frames: Mapping[str, pd.DataFrame], bt: Backtester) -> pd.Timestamp:
+    """The engine's warm-up rule: a symbol trades from its ``bars_required()``-th own bar."""
+    need = bt.bars_required()
+    stamps = [pd.Timestamp(f.index[need]) for f in frames.values() if len(f) > need]
+    return min(stamps) if stamps else pd.Timestamp.max.tz_localize("UTC")
 
 
 def audit_positions(
@@ -151,7 +158,8 @@ def lookahead_audit(
         n_bars: Cut bars to check (``validation.lookahead_audit_bars``).
         window: Bars before each cut that each run covers.
         perturb: Also compare against bars perturbed after the cut (stricter, one more run).
-        first_bar: First tradable bar of the full backtest; cuts start after it.
+        first_bar: First tradable bar of the full backtest, when known; cuts start after it
+            (and after the engine's warm-up rule either way).
 
     Returns:
         The ``lookahead_audit`` section and the earliest :class:`Mismatch`, if any.
@@ -162,7 +170,7 @@ def lookahead_audit(
         cfg, _RecordingStrategy(make_strategy()), full_input, meta=meta, run_id="lookahead-audit"
     )
     calendar = full_bt.prepare()
-    start = pd.Timestamp(cfg.backtest.start_ts)
+    start = max(pd.Timestamp(cfg.backtest.start_ts), _first_tradable(full_input, full_bt))
     if first_bar is not None:
         start = max(start, pd.Timestamp(first_bar))
     positions = audit_positions(calendar, start, pd.Timestamp(cfg.backtest.end_ts), n_bars, window)

@@ -42,6 +42,7 @@ from kestrel.validation.schema import (
     WalkForward,
     check_validation_result,
 )
+from kestrel.validation.trials import SOURCE_TEXT
 
 log = get_logger(__name__)
 
@@ -168,6 +169,17 @@ class ValidationReport:
     def payload_hash(self) -> str:
         """SHA-256 hex digest of :meth:`payload_json`; equal for two identical runs."""
         return hashlib.sha256(self.payload_json().encode("ascii")).hexdigest()
+
+    def trials_text(self) -> str:
+        """One line naming the trial count and its source, for the CLI to print (plan item 4).
+
+        Example: ``"n_trials 9 (from the trial ledger)"``.
+        """
+        source = self.trials["source"]
+        text = f"n_trials {self.trials['n_trials']} ({SOURCE_TEXT.get(source, source)}"
+        if self.trials["sharpe_variance"] is not None:
+            text += f"; Sharpe variance {self.trials['sharpe_variance']:.6g} from the ledger"
+        return text + ")"
 
     def problems(self) -> list[str]:
         """Schema problems of :meth:`to_dict` (empty when it matches schema version 2)."""

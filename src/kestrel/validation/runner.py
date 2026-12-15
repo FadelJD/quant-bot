@@ -255,6 +255,19 @@ def _finite(value: object) -> float | None:
     return f if math.isfinite(f) else None
 
 
+def _full_params(make: StrategyFactory, candidate: Mapping[str, Any]) -> dict[str, Any]:
+    """A grid candidate with the strategy's defaults filled in (unchanged when invalid).
+
+    ``{"fast": 10, "slow": 30}`` and the full parameter set it stands for are one trial, so the
+    ledger must see them alike.
+    """
+    try:
+        full: dict[str, Any] = make(dict(candidate)).params.model_dump(mode="json")
+    except (ConfigError, ValueError):
+        return dict(candidate)
+    return full
+
+
 def _first_tradable(result: BacktestResult, fallback: pd.Timestamp) -> pd.Timestamp:
     """The first bar any symbol was tradable (from the engine's ``warmup`` events)."""
     stamps = [
@@ -291,7 +304,8 @@ def run_validation(
         strategy_factory: ``params -> Strategy`` (test fixtures); default builds
             ``cfg.strategy.name`` from the registry.
         n_trials: Variants tried, from the CLI flag; overrides ``validation.n_trials``.
-        grid: Parameter sets to tune over in the walk-forward (a sweep grid), or ``None``.
+        grid: Parameter sets to tune over in the walk-forward (a sweep grid), or ``None``. Each
+            is completed with the strategy's defaults before use.
         ledger: Trial ledger to read ``n_trials`` from and record this validation into.
         quick: Quick mode; ``None`` reads ``validation.quick``.
         meta: Market metadata; read like :func:`kestrel.backtest.runner.run_backtest` if omitted.
@@ -318,6 +332,7 @@ def run_validation(
 
     centre = make(dict(explicit))
     params: dict[str, Any] = centre.params.model_dump(mode="json")
+    grid = [_full_params(make, candidate) for candidate in grid] if grid else None
     rules = meta or load_market_meta(
         market_meta_path(cfg, root=root), symbols=sorted(frames), market=cfg.market
     )
