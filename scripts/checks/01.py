@@ -336,9 +336,10 @@ def check_contracts_doc() -> str:
 
 
 def check_config() -> str:
-    from kestrel.config import Secrets, load_run_config, template_dir
+    from kestrel.config import Secrets, StrategyConfig, load_run_config, template_dir
 
     cfg = load_run_config(template_dir() / "quickstart_synthetic.yaml")
+    bare = StrategyConfig(name="sma_cross")
     expect = {
         "risk.rebalance_band": (cfg.risk.rebalance_band, 0.02),
         "risk.backtest_halts": (cfg.risk.backtest_halts, "record"),
@@ -349,7 +350,7 @@ def check_config() -> str:
         "validation.cost_stress_multiplier": (cfg.validation.cost_stress_multiplier, 2.0),
         "validation.quick": (cfg.validation.quick, False),
         "integrations.llm.price_table": (cfg.integrations.llm.price_table, {}),
-        "strategy.params_by_name": (cfg.strategy.params_by_name, {}),
+        "strategy.params_by_name (model default)": (bare.params_by_name, {}),
     }
     wrong = [f"{k}={got!r} (want {want!r})" for k, (got, want) in expect.items() if got != want]
     if wrong:
@@ -361,12 +362,21 @@ def check_config() -> str:
     ):
         raise CheckError("fingerprint is not a stable SHA-256 hex digest")
     changed = cfg.model_copy(deep=True)
-    changed.strategy.params = {**cfg.strategy.params, "fast": 11}
+    eleven = {**cfg.strategy.params, "fast": 11}
+    changed.strategy = StrategyConfig(
+        name="sma_cross",
+        params=eleven,
+        params_by_name={**cfg.strategy.params_by_name, "sma_cross": eleven},
+    )
     if changed.fingerprint() == fp:
         raise CheckError("fingerprint ignores a parameter change")
     other = cfg.with_strategy("boll_revert")
-    if other.strategy.params:
-        raise CheckError(f"with_strategy leaked params into boll_revert: {other.strategy.params}")
+    if other.strategy.params != cfg.strategy.params_by_name["boll_revert"]:
+        raise CheckError(f"with_strategy did not pick boll_revert's block: {other.strategy.params}")
+    lone = cfg.model_copy(deep=True)
+    lone.strategy = StrategyConfig(name="sma_cross", params=dict(cfg.strategy.params))
+    if lone.with_strategy("boll_revert").strategy.params:
+        raise CheckError("with_strategy leaked sma_cross params into boll_revert")
     # Secrets: no implicit .env; explicit load reads it.
     tmp = SCRATCH / "secrets"
     tmp.mkdir()
