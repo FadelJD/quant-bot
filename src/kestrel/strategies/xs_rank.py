@@ -704,11 +704,16 @@ class XsRank(Strategy):
             current[str(sym)] = wf
         if math.fsum(current.values()) > 1.0 + 1e-9:
             raise ConfigError("xs_rank state: weights sum above 1")
-        self._step = opt_int("step") or 0
-        self._last_train_step = opt_int("last_train_step")
-        self._last_rebalance_step = opt_int("last_rebalance_step")
+        # Validate every counter before assigning any: a rejected state changes nothing.
+        step = opt_int("step") or 0
+        last_train_step = opt_int("last_train_step")
+        last_rebalance_step = opt_int("last_rebalance_step")
+        fold = opt_int("fold") or 0
+        self._step = step
+        self._last_train_step = last_train_step
+        self._last_rebalance_step = last_rebalance_step
         self._current = current
-        self._fold = opt_int("fold") or 0
+        self._fold = fold
         self._booster = None
         self._model_file = None
         self._pool = None
