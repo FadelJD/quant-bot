@@ -15,7 +15,7 @@ from kestrel.config import RiskConfig
 from kestrel.risk import RiskEngine, apply_limits, size_fixed_fraction, size_vol_target
 from kestrel.risk.limits import size_weights
 from kestrel.risk.sizing import scale_to_gross, vol_target_weights
-from tests.unit.risk.books import EQUITY, book
+from tests.unit.risk.books import EQUITY, book, row
 
 NAN, INF = float("nan"), float("inf")
 SPEC = {"target_vol": 0.15, "max_weight": 0.25, "max_gross": 1.0}
@@ -146,7 +146,7 @@ def test_pipeline_uses_vol_target_sizing_and_reports_it() -> None:
         ("A", "buy", 125.0),
         ("B", "buy", 250.0),
     ]
-    assert report.row("A") is not None and report.row("A")["rules"] == ["size"]  # type: ignore[index]
+    assert row(report, "A")["rules"] == ["size"]
 
 
 @pytest.mark.parametrize(("lookback", "expected"), [(20, ["vol_20"]), (30, ["vol_30"])])

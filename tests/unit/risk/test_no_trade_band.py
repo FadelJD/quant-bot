@@ -19,7 +19,7 @@ from kestrel.config import RiskConfig
 from kestrel.risk import LimitReport, apply_limits
 from kestrel.risk.limits import no_trade_band
 from kestrel.types import OrderIntent
-from tests.unit.risk.books import EQUITY, book, by_symbol, post_quantities, post_weights
+from tests.unit.risk.books import EQUITY, book, by_symbol, post_quantities, post_weights, row
 
 BAND = RiskConfig()
 
@@ -44,7 +44,7 @@ def test_d02_drift_inside_the_band_is_not_retraded() -> None:
     orders, report, _, _ = _orders(held, targets)
     assert orders == []
     assert report.held_by_band == 3
-    assert report.row("A")["rules"] == ["no_trade_band"]
+    assert row(report, "A")["rules"] == ["no_trade_band"]
     # The same book with the band off re-trades both drifts: the D02 behaviour.
     off, _, _, _ = _orders(held, targets, RiskConfig(rebalance_band=0.0))
     assert {o.symbol for o in off} == {"A", "B"}
@@ -128,7 +128,7 @@ def test_drift_above_the_cap_inside_the_band_is_left_but_never_bought() -> None:
     # (decision 2 of 02d); no order ever takes a weight above its target.
     orders, report, _, _ = _orders({"A": 0.26}, {"A": 0.40})
     assert orders == []
-    assert report.row("A")["rules"] == ["cap_per_symbol", "no_trade_band"]
+    assert row(report, "A")["rules"] == ["cap_per_symbol", "no_trade_band"]
 
 
 # --------------------------------------------------------------------------- gross limit

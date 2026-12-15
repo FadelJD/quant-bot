@@ -17,7 +17,7 @@ from kestrel.config import RiskConfig
 from kestrel.risk import PIPELINE_STEPS, LimitReport, apply_limits
 from kestrel.risk.limits import NO_PRICE, clamp_weights, weights_to_orders
 from kestrel.types import MarketMeta
-from tests.unit.risk.books import EQUITY, META, book, by_symbol, post_weights
+from tests.unit.risk.books import EQUITY, META, book, by_symbol, post_weights, row
 
 NAN = float("nan")
 
@@ -105,7 +105,7 @@ def test_max_orders_per_bar_drops_the_smallest() -> None:
     assert sorted(o.symbol for o in orders) == [f"S{i:02d}" for i in range(5, 25)]
     assert [o.notional for o in orders] == sorted((o.notional for o in orders), reverse=True)
     for s in ("S00", "S04"):
-        assert report.row(s)["rules"] == ["max_orders_per_bar"]  # type: ignore[index]
+        assert row(report, s)["rules"] == ["max_orders_per_bar"]
 
 
 def test_an_order_below_the_minimum_notional_is_dropped_and_counted() -> None:
@@ -120,7 +120,7 @@ def test_an_order_below_the_minimum_notional_is_dropped_and_counted() -> None:
     )
     assert orders == []
     assert (report.dropped_small, report.dust_left) == (1, 0)
-    assert report.row("A")["rules"] == ["min_notional"]  # type: ignore[index]
+    assert row(report, "A")["rules"] == ["min_notional"]
 
 
 def test_dust_below_the_minimum_notional_is_left_in_place_and_reported() -> None:
@@ -168,7 +168,7 @@ def test_unsellable_dust_never_lets_buys_breach_the_gross_limit() -> None:
     assert report.dust_left == 1
     assert report.scaled_gross
     assert "buys scaled down to keep the gross within the limit: A, B" in report.notes
-    assert report.row("A")["rules"] == ["min_notional"]  # type: ignore[index]
+    assert row(report, "A")["rules"] == ["min_notional"]
 
 
 def test_a_dropped_partial_sell_never_lets_buys_breach_the_gross_limit() -> None:
@@ -217,8 +217,8 @@ def test_a_symbol_without_a_usable_price_is_not_traded_and_is_reported() -> None
         cfg=RiskConfig(),
     )
     assert [o.symbol for o in orders] == ["A"]
-    assert report.row("B")["rules"] == [NO_PRICE]  # type: ignore[index]
-    assert report.row("C")["rules"] == [NO_PRICE]  # type: ignore[index]
+    assert row(report, "B")["rules"] == [NO_PRICE]
+    assert row(report, "C")["rules"] == [NO_PRICE]
     assert report.row("D") is None
     assert "no usable price, not traded: B, C" in report.notes
 
@@ -234,7 +234,7 @@ def test_without_positive_equity_nothing_is_bought_and_every_position_exits() ->
             cfg=RiskConfig(),
         )
         assert by_symbol(orders) == {"B": ("sell", 3.0, "signal")}
-        assert report.row("B")["final"] == 0.0  # type: ignore[index]
+        assert row(report, "B")["final"] == 0.0
 
 
 def test_report_rows_explain_and_json() -> None:
@@ -272,9 +272,17 @@ def test_the_halted_report_explains_itself() -> None:
 
 def test_apply_limits_is_pure() -> None:
     positions, prices, meta = book({"A": 0.3, "B": 0.1, "C": 0.0})
-    args = {"equity": EQUITY, "positions": positions, "prices": prices, "meta": meta}
-    first = apply_limits({"A": 0.2, "C": 0.4}, cfg=RiskConfig(), **args)  # type: ignore[arg-type]
-    second = apply_limits({"A": 0.2, "C": 0.4}, cfg=RiskConfig(), **args)  # type: ignore[arg-type]
+    first, second = (
+        apply_limits(
+            {"A": 0.2, "C": 0.4},
+            equity=EQUITY,
+            positions=positions,
+            prices=prices,
+            meta=meta,
+            cfg=RiskConfig(),
+        )
+        for _ in range(2)
+    )
     assert first == second
     assert positions == book({"A": 0.3, "B": 0.1, "C": 0.0})[0]  # inputs untouched
 
@@ -307,8 +315,8 @@ def test_weights_to_orders_runs_steps_6_to_9_without_the_band() -> None:
     )
     # A's 0.01 top-up (1 000) trades: no band here. C exits. B's entry (500) is the smallest
     # buy and is dropped by the order cap; D's is below its minimum notional.
-    assert by_symbol(orders) == {
-        "A": ("buy", pytest.approx(10.0), "rebalance"),
-        "C": ("sell", pytest.approx(100.0), "signal"),
+    assert {s: (side, round(qty, 6), why) for s, (side, qty, why) in by_symbol(orders).items()} == {
+        "A": ("buy", 10.0, "rebalance"),
+        "C": ("sell", 100.0, "signal"),
     }
     assert (report.dropped_small, report.dropped_excess) == (1, 1)

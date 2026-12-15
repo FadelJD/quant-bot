@@ -24,7 +24,7 @@ HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 
 
 def engine(equity: float = 100_000.0, **cfg: object) -> RiskEngine:
-    return RiskEngine(RiskConfig(**cfg), initial_equity=equity)  # type: ignore[arg-type]
+    return RiskEngine(RiskConfig(**cfg), initial_equity=equity)
 
 
 # --------------------------------------------------------------------------- daily loss
@@ -134,7 +134,7 @@ def test_the_peak_is_the_highest_equity_seen_including_the_start() -> None:
 
 def test_d07_first_day_start_of_day_is_the_initial_equity() -> None:
     e = engine()
-    assert e.sod_date is None
+    assert e.state()["sod_date"] is None  # no trading day before the first mark
     breach = e.on_equity(T0, 96_000.0)  # the very first mark is a 4% loss on the day
     assert isinstance(breach, Breach) and breach.kind == "daily_loss"
     assert (e.sod_equity, e.sod_date) == (100_000.0, date(2025, 1, 6))

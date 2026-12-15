@@ -12,6 +12,7 @@ import math
 from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime
 
+from kestrel.risk import LimitReport, LimitRow
 from kestrel.types import MarketMeta, OrderIntent
 
 T0 = datetime(2025, 1, 6, 14, 0, tzinfo=UTC)
@@ -73,3 +74,10 @@ def post_weights(
 def by_symbol(orders: Iterable[OrderIntent]) -> dict[str, tuple[str, float, str]]:
     """``{symbol: (side, qty, reason)}``, for compact assertions."""
     return {o.symbol: (o.side, o.qty, o.reason) for o in orders}
+
+
+def row(report: LimitReport, symbol: str) -> LimitRow:
+    """The report's row for ``symbol``; fails the test when the pipeline did not see it."""
+    found = report.row(symbol)
+    assert found is not None, f"no row for {symbol} in {report.rows}"
+    return found

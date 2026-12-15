@@ -143,14 +143,14 @@ def test_round_lots_buys_round_down() -> None:
     orders, dropped = round_lots(
         [OrderIntent("A", "buy", 1.239, 100.0)], meta={"A": LOT}, positions={}
     )
-    assert [(o.qty, o.reason) for o in orders] == [(pytest.approx(1.23), "signal")]
+    assert [(round(o.qty, 9), o.reason) for o in orders] == [(1.23, "signal")]
     assert dropped == []
 
 
 def test_round_lots_partial_sells_round_up_within_the_held_quantity() -> None:
     sell = OrderIntent("A", "sell", 1.231, 100.0, "rebalance")
     orders, _ = round_lots([sell], meta={"A": LOT}, positions={"A": 5.0})
-    assert [(o.qty, o.reason) for o in orders] == [(pytest.approx(1.24), "rebalance")]
+    assert [(round(o.qty, 9), o.reason) for o in orders] == [(1.24, "rebalance")]
 
 
 def test_round_lots_a_sell_that_rounds_up_to_the_whole_position_becomes_an_exit() -> None:

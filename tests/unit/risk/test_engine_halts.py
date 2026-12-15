@@ -14,7 +14,7 @@ import pytest
 from kestrel.config import RiskConfig
 from kestrel.risk import Breach, HaltState, RiskEngine
 from kestrel.types import OrderIntent
-from tests.unit.risk.books import T0
+from tests.unit.risk.books import T0, row
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 
@@ -145,7 +145,7 @@ def test_nothing_trades_while_halted_and_trading_resumes_after() -> None:
     orders, report = e.targets_to_orders(
         {"A": 0.2, "B": -0.1}, equity=100_000.0, positions={}, prices={"A": 100.0}, meta={}
     )
-    assert [(o.symbol, o.side, o.qty) for o in orders] == [("A", "buy", pytest.approx(200.0))]
+    assert [(o.symbol, o.side, round(o.qty, 6)) for o in orders] == [("A", "buy", 200.0)]
     assert (report.clamped_shorts, e.clamped_shorts) == (1, 1)
     e.targets_to_orders({"B": -0.5}, equity=1.0, positions={}, prices={}, meta={})
     assert e.clamped_shorts == 2
@@ -163,10 +163,8 @@ def test_targets_to_orders_passes_vols_and_reason_through() -> None:
         reason="risk_exit",
     )
     # n = 1: 0.15 / 0.75 = 0.2 of equity is 200 units; 100 are held.
-    assert report.row("A")["sized"] == pytest.approx(0.2)  # type: ignore[index]
-    assert [(o.side, o.qty, o.reason) for o in orders] == [
-        ("buy", pytest.approx(100.0), "risk_exit")
-    ]
+    assert row(report, "A")["sized"] == pytest.approx(0.2)
+    assert [(o.side, round(o.qty, 6), o.reason) for o in orders] == [("buy", 100.0, "risk_exit")]
 
 
 def test_halt_state_active_is_an_alias_of_halted() -> None:
