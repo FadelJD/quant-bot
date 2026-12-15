@@ -14,9 +14,9 @@ from kestrel.backtest.runner import load_frames
 from kestrel.config import RunConfig, load_run_config
 from kestrel.strategies.base import Strategy, build_strategy
 from kestrel.strategies.xs_rank import XsRank, XsRankParams
-from kestrel.validation import lookahead_audit, run_validation
+from kestrel.validation import lookahead_audit
 from kestrel.validation.runner import QUICK_AUDIT_BARS
-from tests.unit.validation.support import NoParams, Peeker, config, register_peek
+from tests.unit.validation.support import NoParams, Peeker, register_peek
 
 
 def quickstart(project: Path) -> tuple[RunConfig, dict[str, pd.DataFrame]]:
@@ -24,7 +24,9 @@ def quickstart(project: Path) -> tuple[RunConfig, dict[str, pd.DataFrame]]:
     return cfg, load_frames(cfg, root=project)
 
 
-def test_leaky_strategy_fails_the_audit_and_the_validation(kestrel_project: Path) -> None:
+def test_leaky_strategy_fails_the_audit_at_its_first_cut(kestrel_project: Path) -> None:
+    # The verdict side (fail, with the mismatch in the reason) is run_validation's test on tiny
+    # bars: test_run_validation.py::test_leaky_strategy_fails_with_the_mismatch_in_the_reason.
     register_peek()
     cfg, frames = quickstart(kestrel_project)
     leaky = lookahead_audit(cfg, frames, lambda: Peeker(NoParams()), n_bars=5)
@@ -32,18 +34,9 @@ def test_leaky_strategy_fails_the_audit_and_the_validation(kestrel_project: Path
     assert leaky.section["passed"] is False
     assert leaky.section["n_bars_checked"] == 5
     assert leaky.mismatch is not None and leaky.mismatch.key == "targets"
+    assert leaky.mismatch.mode == "truncate"
     assert first == pd.Timestamp(leaky.mismatch.cut).isoformat()  # caught at the first cut
-    rep = run_validation(
-        config("peeker"),
-        frames,
-        strategy_factory=lambda p: Peeker(NoParams(**p)),
-        quick=True,
-        root=kestrel_project,
-    )
-    assert rep.verdict == "fail"
-    assert rep.lookahead_audit["first_mismatch_ts"] is not None
-    reason = [r for r in rep.reasons if r.startswith("fail: lookahead audit: ")]
-    assert len(reason) == 1 and rep.lookahead_audit["first_mismatch_ts"] in reason[0]
+    assert pd.Timestamp(leaky.mismatch.ts) == pd.Timestamp(leaky.mismatch.cut)
 
 
 @pytest.mark.parametrize("name", ["sma_cross", "boll_revert"])
