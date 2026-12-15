@@ -330,7 +330,9 @@ def check_secrets_scan() -> str:
 
 def check_smoke() -> str:
     out = run([uv(), "run", "python", "scripts/smoke.py"])
-    return (out.stdout + out.stderr).strip().splitlines()[-1]
+    lines = [ln for ln in (out.stdout + out.stderr).splitlines() if ln.startswith("smoke:")]
+    expect(bool(lines), "scripts/smoke.py printed no summary line")
+    return lines[-1]
 
 
 CHECKS: list[tuple[str, Callable[[], str], bool]] = [
