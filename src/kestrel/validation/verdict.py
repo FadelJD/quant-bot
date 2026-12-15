@@ -178,12 +178,19 @@ def decide(
     base = cost_stress["sharpe_base"] if cost_stress is not None else None
     stressed = cost_stress["sharpe_stressed"] if cost_stress is not None else None
     mult = cost_stress["multiplier"] if cost_stress is not None else 0.0
-    if checks["cost_stress_flag"] == "fail" and base is not None and stressed is not None:
-        flag(
-            "fail",
-            f"Sharpe turns from {base:.2f} to {stressed:.2f} at {mult:.1f}x fees and slippage; "
-            "the edge does not survive higher costs",
-        )
+    if checks["cost_stress_flag"] == "fail":
+        if base is not None and stressed is not None:
+            flag(
+                "fail",
+                f"Sharpe turns from {base:.2f} to {stressed:.2f} at {mult:.1f}x fees and "
+                "slippage; the edge does not survive higher costs",
+            )
+        else:
+            flag(
+                "fail",
+                "the Sharpe turns negative at stressed fees and slippage; the edge does not "
+                "survive higher costs",
+            )
     elif checks["cost_stress_flag"] != "ok":
         if base is not None and stressed is not None:
             flag(
