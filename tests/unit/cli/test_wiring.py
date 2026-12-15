@@ -17,7 +17,7 @@ from kestrel.clock import SimClock
 from kestrel.config import Secrets, template_dir
 from kestrel.errors import ConfigError
 from kestrel.execution.safety import ALPACA_PAPER_URL, CCXT_SANDBOX_HOSTS, assert_paper_endpoint
-from tests.helpers import write_run_config
+from tests.helpers import isolated_logging, write_run_config
 
 QUICKSTART = template_dir() / "quickstart_synthetic.yaml"
 NO_KEYS = Secrets(_env_file=None)  # type: ignore[call-arg]
@@ -372,3 +372,87 @@ def test_paper_run_id_and_builders_need_no_network(project: Path) -> None:
     assert wiring.build_news_source(cfg, NO_KEYS, CLOCK) is None
     assert wiring.build_clock().now().tzinfo is not None
     assert wiring.strategy_names() == sorted(wiring.strategy_names())
+
+
+# --------------------------------------------------------------------------- small helpers
+
+
+def test_default_rehearsal_start_ends_on_the_config_or_yesterday() -> None:
+    cfg = wiring.resolve_config(QUICKSTART)  # backtest.end 2025-12-31
+    later = SimClock(datetime(2026, 12, 15, 9, 30, tzinfo=UTC))
+    assert wiring.default_rehearsal_start(cfg, later, timedelta(days=7)) == datetime(
+        2025, 12, 24, tzinfo=UTC
+    )
+    earlier = SimClock(datetime(2025, 6, 2, 9, 30, tzinfo=UTC))
+    assert wiring.default_rehearsal_start(cfg, earlier, timedelta(hours=36)) == datetime(
+        2025, 5, 31, tzinfo=UTC
+    )
+
+
+def test_cache_only_service_never_fetches(project: Path) -> None:
+    from kestrel.errors import DataError
+
+    cfg = wiring.resolve_config(project / "configs" / "quickstart_synthetic.yaml")
+    service = wiring.build_data_service(cfg, NO_KEYS, CLOCK, cache_only=True)
+    start, end = datetime(2024, 1, 1, tzinfo=UTC), datetime(2024, 1, 31, tzinfo=UTC)
+    with pytest.raises(DataError, match="run `kestrel data fetch` first"):
+        service.get_bars("SYN1/USDT", "1d", start, end)
+    assert not list(Path("data").rglob("*.parquet"))
+
+
+def test_diagnostics_are_optional_and_never_fatal() -> None:
+    class Plain:
+        name = "plain"
+
+    class Broken:
+        name = "broken"
+
+        def diagnostics(self) -> dict[str, Any]:
+            raise ValueError("no folds yet")
+
+    class Odd:
+        name = "odd"
+
+        def diagnostics(self) -> list[int]:
+            return [1]
+
+    class Good:
+        name = "good"
+
+        def diagnostics(self) -> dict[str, Any]:
+            return {"folds": []}
+
+    assert wiring._diagnostics(Plain()) is None  # type: ignore[arg-type]
+    assert wiring._diagnostics(Broken()) is None  # type: ignore[arg-type]
+    assert wiring._diagnostics(Odd()) is None  # type: ignore[arg-type]
+    assert wiring._diagnostics(Good()) == {"folds": []}  # type: ignore[arg-type]
+
+
+def test_logs_fall_back_to_stderr_when_the_folder_is_unwritable(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import logging
+
+    from kestrel import logsetup
+
+    calls: list[Path | None] = []
+    real = logsetup.configure_logging
+
+    def picky(log_dir: Path | None = None, **kwargs: Any) -> None:
+        calls.append(log_dir)
+        if log_dir is not None:
+            raise OSError("read-only folder")
+        real(None, **kwargs)
+
+    monkeypatch.setattr(logsetup, "configure_logging", picky)
+    with isolated_logging():
+        wiring.configure_logs(Path("logs"), console_level="WARNING")
+        streams = [h for h in logging.getLogger().handlers if type(h) is logging.StreamHandler]
+        assert streams and all(h.level == logging.WARNING for h in streams)
+        wiring.log_crash(RuntimeError("shown"), console=True)
+        wiring.log_crash(RuntimeError("hidden"))
+        assert all(h.level == logging.WARNING for h in streams)  # levels put back
+    assert calls == [Path("logs"), None]
+    err = capsys.readouterr().err
+    assert "shown" in err and "hidden" not in err
+    assert not Path("logs").exists()

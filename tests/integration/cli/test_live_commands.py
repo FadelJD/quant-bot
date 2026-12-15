@@ -116,7 +116,7 @@ def test_state_commands_on_a_missing_database_create_nothing(tmp_path: Path) -> 
 
 def test_state_folder_comes_from_the_config(kestrel_project: Path) -> None:
     result = fails(1, "state", "show", "--config", "configs/paper_crypto.yaml")
-    assert "state/kestrel.db" in result.stderr
+    assert str(Path("state") / "kestrel.db") in result.stderr  # live.state_dir of the config
 
 
 def test_d25_mock_feed_does_not_refetch(kestrel_project: Path) -> None:

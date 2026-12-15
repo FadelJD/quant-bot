@@ -98,7 +98,8 @@ def test_validate_quick_with_a_trial_count(kestrel_project: Path, short: str) ->
     folder = kestrel_project / out["out_dir"]
     report = (folder / "report.html").read_text(encoding="utf-8")
     assert f"Validation verdict: {out['verdict'].upper()}" in report
-    human = ok("validate", "--config", short, "--quick").stdout
+    human = ok("validate", "--config", short, "--quick", "--show-config").stdout
+    assert human.startswith("# resolved config, fingerprint ")
     assert f"sma_cross validation: {out['run_id']}" in human
     assert f"verdict: {out['verdict']} (quick)" in human and "n_trials" in human
     assert f"report: {out['report']}" in human
