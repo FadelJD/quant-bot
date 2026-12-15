@@ -28,7 +28,7 @@ import pandas as pd
 from kestrel.clock import ensure_utc
 from kestrel.config import TIMEFRAME_SECONDS, DataConfig
 from kestrel.data.cache import Manifest, ParquetCache
-from kestrel.data.calendar import expected_bars, last_closed_bar
+from kestrel.data.calendar import expected_bars, last_closed_bar, utc_grid
 from kestrel.data.fetchers import BarSource, make_source
 from kestrel.data.schema import (
     FILLED_COLUMN,
@@ -210,7 +210,9 @@ class DataService:
             return False
         expected = expected_bars(self.market, timeframe, start, end)
         if expected is None:
-            return end - start >= timedelta(seconds=TIMEFRAME_SECONDS[timeframe]) - _ONE_SECOND
+            # Intraday equities: the calendar cannot list the bars, but intraday bars open on UTC
+            # boundaries, so a window holding a boundary (a one-bar tail included) may hold one.
+            return len(utc_grid(start, end, timeframe)) > 0
         return len(expected) > 0
 
     def _sync(
