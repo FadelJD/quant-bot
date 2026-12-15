@@ -327,6 +327,16 @@ class RunConfig(_Strict):
         data = self.model_dump(mode="json")
         return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
+    def portable_dump(self) -> dict[str, Any]:
+        """JSON-safe dump with POSIX paths, identical on Windows and Linux.
+
+        ``model_dump(mode="json")`` writes ``Path`` fields with the platform's separator, so the
+        same YAML gave different run ids and report config sections on Windows (D29). On Linux the
+        result is byte-for-byte the same as ``model_dump(mode="json")``.
+        """
+        dumped: dict[str, Any] = _canonical(self.model_dump(mode="python"))
+        return dumped
+
     def canonical_json(self) -> str:
         """Canonical JSON of the full config: sorted keys, no whitespace, POSIX paths.
 

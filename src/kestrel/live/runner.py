@@ -356,7 +356,7 @@ class LiveRunner:
             self.run_id,
             self.strategy.name,
             self.cfg.market,
-            self.cfg.model_dump(mode="json"),
+            self.cfg.portable_dump(),
             now,
             provenance=provenance(fingerprint, None),
             config_fingerprint=fingerprint,
