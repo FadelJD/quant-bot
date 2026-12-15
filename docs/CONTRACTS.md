@@ -30,10 +30,11 @@ Five commands. They are identical in PowerShell and bash because everything goes
 | type | `uv run mypy --strict` | `uv run mypy --strict` |
 | smoke | `uv run python scripts/smoke.py` | `uv run python scripts/smoke.py` |
 
-Also useful: `uv run python scripts/rehearse_check.py` (7-day paper rehearsal, about 8 s),
+Also useful: `uv run python scripts/rehearse_check.py` (7-day paper rehearsal, about 20 s),
 `uv run python scripts/sync_templates.py` (after editing a packaged template),
-`uv run pre-commit install` (runs the enforced checks on every commit), and
-`uv run python scripts/smoke.py --all` (also runs the pending smoke steps, never fatal).
+`uv run pre-commit install` (runs the enforced checks on every commit; the same line in both
+shells), `uv run python scripts/smoke.py --only <step>` (one smoke step), and `uv lock` after
+any change to a dependency bound in `pyproject.toml` (commit `uv.lock` with it).
 
 Local Python is 3.12 (`.python-version`); CI also runs 3.11. Line length is 100 and is not raised:
 wrap instead. Ruff reads Python files only; Markdown is never reformatted.
@@ -45,8 +46,10 @@ A gate that has been switched on is never switched off.
 ### CI (`.github/workflows/ci.yml`)
 
 Runs on pull requests into `develop` and `main` and on manual dispatch. One run per ref; a new
-push cancels the run in progress. Matrix: `ubuntu-latest` and `windows-latest` x Python 3.11 and
-3.12. Every step runs in the locked all-extras environment.
+push cancels the run in progress. Read-only permissions; no job publishes, tags, releases or
+pushes anything (brief). Matrix (`test` job): `ubuntu-latest` and `windows-latest` x Python 3.11
+and 3.12, every step in the locked all-extras environment. The other jobs are listed under the
+table.
 
 | Gate | Command | On from |
 | --- | --- | --- |
@@ -57,11 +60,18 @@ push cancels the run in progress. Matrix: `ubuntu-latest` and `windows-latest` x
 | Types | `uv run mypy --strict` | plan 01 (clean on 3.11, 3.12, linux and win32) |
 | Import boundaries | `uv run lint-imports` | plan 01 |
 | Import check | import every module, `kestrel --help` | plan 01 |
-| Smoke gate | `uv run python scripts/smoke.py` | plan 01 |
+| Smoke gate | `uv run python scripts/smoke.py` (every step required, wheel included) | plan 01 |
+| `xs_rank` builds on every leg | `build_strategy('xs_rank')` (LightGBM imports, B05) | plan 04b |
+| Core without extras (`core` job, both OSes, 3.12) | `uv sync --frozen`, no extra installed, import check, smoke gate | plan 04b |
+| Wheel via pipx (`wheel` job, both OSes, 3.12) | `uv build --wheel`, `pipx install` it (dependencies from the wheel's metadata), `kestrel init` and the quickstart backtest in an empty folder | plan 04b |
+| Lock file current (`deps` job) | `uv lock --check` | plan 04b |
+| Docker build (`docker` job, Ubuntu) | `docker build --check`, `docker build`; uid 1000, health check, no `.env` or state in the image; `kestrel doctor --offline` and `kestrel run --rehearse 1d` with `--network none`; `xs_rank` in the image; health check script; `docker compose config` | plan 04b |
+| Deploy files (`deploy`, `deploy-windows` jobs) | `systemd-analyze verify` with nothing reported; both `.ps1` files parse (Windows PowerShell 5.1) with no PSScriptAnalyzer error | plan 04b |
 | Tests and coverage | `pytest -m "unit or integration" --cov --cov-fail-under=85 -n auto` | plan 05 (present, `continue-on-error` until then) |
-| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 |
+| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 (present, `continue-on-error` until then) |
 | Benchmark | `pytest -m benchmark --benchmark-only` (Ubuntu) | plan 05 (present, `continue-on-error`) |
-| Docker build | `docker build .` (Ubuntu) | plan 04b (present, `continue-on-error`) |
+| Vulnerability audit (`deps` job) | `uv audit --frozen` | never blocking: information only (advisories change daily) |
+| Task Scheduler XML registers (`deploy-windows`) | `Register-ScheduledTask -Xml` on the runner | never blocking: information only (runner policy) |
 
 ### Per lane, at each merge (orchestrator)
 
@@ -84,14 +94,16 @@ and `scripts/rehearse_check.py` pass on `develop`, and `scripts/checks/<plan>.py
 | `backtest-sma_cross`: quickstart backtest writes `report.html` and `metrics.json` | required | plan 01 |
 | `safety-urls`: `assert_paper_endpoint` refuses every `KNOWN_LIVE_URLS` entry for both providers | required | plan 01 |
 | `rehearsal-7d`: `scripts/rehearse_check.py` | required | plan 01 |
-| `backtest-all-strategies`: `--strategy` for `sma_cross`, `boll_revert`, `xs_rank` | pending | 04a (D04) |
-| `validate`: `kestrel validate` writes a `validation.json` matching schema version 2 | required | 03a |
+| `backtest-all-strategies`: `--strategy` for `sma_cross`, `boll_revert`, `xs_rank` (`--no-validate`, one run each, reused by later steps); without the `[ml]` extra `xs_rank` must exit 1 naming `kestrel[ml]` | required | 04a (D04), flipped by 04b |
+| `validate`: `kestrel validate --quick` writes a `validation.json` matching schema version 2 | required | 03a |
 | `report-under-5mb`: `report.html` under 5 000 000 bytes | required | 03c (D01) |
-| `rehearse-cli-3d`: `kestrel run --rehearse 3d --config configs/paper_crypto.yaml` | pending | 04a (I5) |
+| `rehearse-cli-3d`: `kestrel run --rehearse 3d --config configs/paper_crypto.yaml --json`, cycles ran and broker, runner and store match | required | 04a (I5), flipped by 04b |
 | `safety-adapters`: Alpaca and CCXT adapters refuse every known live URL at construction | required | 02e |
-| `wheel-install`: wheel built, installed in a fresh venv offline, `init` and quickstart backtest | pending | 04b |
+| `integrations-absent`: no keys means no AI or news integration (even when enabled) and no `id="narrative"` or `id="headlines"` section in the report | required | 04b (03e) |
+| `wheel-install`: wheel built, installed in a fresh venv offline, `init` and quickstart backtest | required | 04b |
 
-Budget: the required steps take about 16 s; the whole gate must stay under 90 s.
+Budget: every step is required from plan 04b; the whole gate takes about 60 s and must stay under
+90 s. The same command runs on both OSes and in CI's core job (no extras).
 
 ## Packaged templates and repo copies
 
@@ -528,6 +540,53 @@ def validate_targets(targets: Mapping[str, float], universe: tuple[str, ...] | l
 A strategy turns features into target weights in `[0, 1]` per symbol and never touches orders,
 balances or the clock; the same code runs in backtest and paper.
 
+Helpers added by 02b (additive), in `kestrel.strategies.base`:
+
+```python
+class Strategy:
+    @classmethod
+    def schema_problems(cls) -> list[str]: ...   # params without a description or a range
+def state_to_json(strategy: Strategy) -> str: ...
+def state_from_json(strategy: Strategy, text: str) -> None: ...
+```
+
+`xs_rank` surface added by 03d (additive, `kestrel.strategies.xs_rank`; needs the `[ml]` extra to
+run, imports without it):
+
+```python
+class XsRank(Strategy):
+    @classmethod
+    def available(cls) -> bool: ...          # lightgbm importable; False on a core install
+    extra: str                               # "ml"
+    def bind_run(self, run_id: str) -> None: ...   # models under artifacts/models/<run_id>/
+    run_id; run_dir; model_file              # where the current model lives
+    def training_frame(self, ctx: BarContext) -> pd.DataFrame: ...
+    def diagnostics(self, n_splits: int = 5) -> dict[str, Any]: ...   # purged-CV rank IC per fold
+def ml_available() -> bool: ...
+def usable_rows(n_rows: int, horizon: int) -> int: ...
+def rank_ic(ts: np.ndarray, predicted: np.ndarray, realised: np.ndarray) -> list[float]: ...
+BASE_FEATURES; CROSS_SECTIONAL; MIN_TRAIN_SAMPLES; MIN_SYMBOLS_PER_TS; ML_EXTRA; STATE_VERSION
+```
+
+Constructing `xs_rank` without the extra raises `ConfigError` naming `kestrel[ml]`; `strategies
+list` shows it as "needs [ml]". The backtester and the live runner call `bind_run` duck-typed.
+
+### Causality guard (`kestrel.features.causality`, 02b)
+
+```python
+def assert_causal(fn: Callable[[Any], Output], frame: FrameInput, *,
+                  cuts: Sequence[int | datetime | pd.Timestamp] | None = None, n_cuts: int = 20,
+                  min_rows: int = 1, perturb: bool = True, rtol: float = 1e-09,
+                  atol: float = 1e-12) -> None: ...        # raises CausalityError (a KestrelError)
+def find_lookahead(fn, frame, *, cuts=None, n_cuts=20, min_rows=1, perturb=True,
+                   rtol=1e-09, atol=1e-12) -> Mismatch | None: ...   # same arguments
+```
+
+`fn` maps a frame (or a per-symbol dict of frames) to an output; truncating the input at each cut,
+and perturbing the rows after it, must leave every earlier output unchanged. 03a's lookahead audit
+(I3) is built on `find_lookahead`; wave 5 asserts `assert_causal(feature_fn(name), frame)` for
+every feature family. Also exported from `kestrel.features`.
+
 ### Backtest result (`kestrel.backtest.engine`)
 
 ```python
@@ -712,6 +771,19 @@ class BarSource(Protocol):
 Raw bars for one symbol with open time in `[start, end]` as a canonical frame (may be empty);
 `DataService` adds caching and validation on top.
 
+Data conventions (02a, `kestrel.data`):
+
+- Bars are indexed by open time in UTC. Crypto bars sit on the UTC grid of their timeframe; daily
+  equities bars are stamped with the session date at 00:00 UTC. Anything else is a `DataError`.
+- With `data.allow_gaps` the missing bars are forward-filled as flat zero-volume candles and a
+  boolean `filled` column (`FILLED_COLUMN`) marks them; it is never cached, and `build_features`
+  drops it (`strip_internal`), so strategies never see it.
+- `DataService(..., purpose="research" | "live")` (also on `from_config`, `get_bars`,
+  `get_universe_bars`): a `live` request refuses a research-only source (yfinance) with
+  `ConfigError`. `DataService.fingerprint()` is stable across re-fetches of the same bars (prefer
+  it to `manifest_fingerprint()`); `data_manifest()` feeds the report; `cross_check(...)` compares
+  closes with a second source.
+
 ### State reader (`kestrel.notify.telegram`)
 
 ```python
@@ -737,7 +809,10 @@ class UsageStore(Protocol):
     def llm_tokens_since(self, since: datetime) -> int: ...
 ```
 
-What the AI budget needs from the state store, implemented structurally by `StateStore`.
+What the AI budget needs from the state store. Implemented structurally by
+`kestrel.live.state.StateStore` (the loop's database) and by
+`kestrel.integrations.llm.MemoryUsageStore` (in memory, for tests and one-off commands).
+`UsageBreakdown` (`llm_usage_by_model_since`) is an optional extension `StateStore` also has.
 
 ### Run ledger (`kestrel.ledger`)
 
@@ -755,8 +830,10 @@ class RunLedger(Protocol):
 ```
 
 Records every backtest, sweep point and validation so the deflated Sharpe reads the real number of
-distinct parameter sets tried (I1); `provenance()` feeds `run.json` (I7). 02g implements it in the
-same module.
+distinct parameter sets tried (I1); `provenance()` feeds `run.json` (I7). Implemented by
+`SqliteRunLedger(path=Path("state/ledger.db"), *, clock=None)` (`DEFAULT_LEDGER_PATH`), with
+module functions `provenance(config_fingerprint=None, data_fingerprint=None) -> dict` and
+`write_run_json(out_dir, provenance_doc) -> Path` (writes `run.json`).
 
 ### Validation result (`kestrel.validation.schema`, schema version 2)
 
@@ -856,6 +933,12 @@ def check_validation_result(obj: object) -> list[str]: ...
 | `lookahead_audit.first_mismatch_ts` | string \| null | `null` |
 | `generated_at` | string | `"2026-12-10T00:00:00+00:00"` |
 
+The API that produces it (03a, additive, `kestrel.validation`): `run_validation(cfg, frames, *,
+result=None, strategy_factory=None, n_trials=None, grid=None, ledger=None, quick=None, meta=None,
+root=None, clock=None, data_fingerprint=None) -> ValidationReport`; `ValidationReport.to_json()`,
+`payload()`, `payload_json()`, `payload_hash()` (excludes `generated_at`), `problems()`,
+`from_dict(doc, *, source=...)` and `trials_text()`; `latest_verdict` (below) is re-exported.
+
 Rules the fields carry (03a implements, 03c displays):
 
 - `trials.source`: where `n_trials` came from, in priority order: the CLI flag, the sweep grid
@@ -900,6 +983,77 @@ class LiveRunner:
     def rehearse(cls, cfg: RunConfig, *, start: datetime, duration: timedelta,
                  frames: dict[str, pd.DataFrame], scenario: Path | None = None) -> dict[str, Any]: ...
 ```
+
+Live entries added by 03b (additive, `kestrel.live`):
+
+- `LiveRunner.rehearse(..., notifier=None, workdir=None, prefill_cache=True, parity=True)`; its
+  summary also has `run_id`, `strategy`, `timeframe`, `start`, `end`, `orders`, `parity_drifts`,
+  `missed_bars`, `positions`, `orders_match` and `problems`; `summary_line(summary)` prints it on
+  one line.
+- `LiveRunner.serve(*, secrets=None, telegram_transport=None, telegram_updates=None, until=None,
+  max_cycles=None, lock_path=None) -> int` and `run_forever(*, secrets=None, ...)`: take the
+  instance lock (`<state_dir>/kestrel.lock`), start the Telegram bot, the report jobs and the
+  dead-man thread, stop cleanly on SIGTERM; `kestrel run` calls `run_forever(secrets=...)`.
+- `StateStore.open(path)` (create), `open_existing(path)` and `open_readonly(path)` (a missing
+  file is a `ConfigError`, never an empty database, D06); `try_halt(reason, since, *,
+  kind="manual", until_next_day=False) -> bool`, `resume(confirmation) -> bool`,
+  `export(dest, *, overwrite=False) -> Path` (consistent single-file SQLite backup, I8).
+- `kestrel.live.kill_switch.request_halt(store, reason, now) -> bool` and
+  `resume_halt(store, confirmation) -> bool`: what `kestrel halt` and `kestrel resume --reason`
+  call.
+- The heartbeat (`live.heartbeat_file`, rewritten after every cycle: `run_id`, `last_bar_ts`,
+  `cycle_ts`, `status`, `cycles`, `pid`) is what `deploy/healthcheck.py` reads.
+
+### Composition root (`kestrel.wiring`, 04a)
+
+`kestrel/wiring.py` is the only construction code; `cli.py` parses and prints. Every builder takes
+`(cfg: RunConfig, secrets: Secrets, clock: Clock, ...)`: `build_universe`, `build_data_service(...,
+purpose="research", cache_only=False)`, `build_bar_source`, `build_strategy(..., params=None)`,
+`build_risk`, `build_adapter(..., frames=None)`, `build_notifier`, `build_ledger`,
+`build_store(..., mode="create" | "existing" | "readonly")`, `build_narrator`,
+`build_news_source`, `build_live_report_renderer`, `build_runner`.
+
+- `resolve_config(path, *, strategy=None, start=None, end=None, enforce_halts=False) ->
+  RunConfig`: applies `with_strategy(strategy or name)` on every command, so the verdict, the run
+  gate and the reports share one fingerprint (D04).
+- `run_gate(cfg, *, override, config_hint="<config>") -> GateResult`: `kestrel run` refuses
+  (exit 1) when no validation verdict exists for the exact fingerprint, when only quick verdicts
+  exist, and when the latest verdict or the latest full one is `fail` unless
+  `--i-understand-this-is-overfit` (then logged CRITICAL as `overfit_override`). The override
+  never covers a missing or quick-only verdict. Stricter than spec and B07.
+- Exit codes: 0 ok; `KestrelError.exit_code` (1 config, 2 data, 3 adapter, 4 risk halt); any other
+  exception 1; Ctrl+C 130. One line on stderr (`--debug` adds the traceback).
+- `--json`: stdout holds exactly one JSON document; on failure
+  `{"ok": false, "error": "<exception class>", "message": "...", "exit_code": N}`. Logs go to
+  stderr and `logs/kestrel-YYYY-MM-DD.jsonl` (D26).
+- `explain` and `strategies describe` are registered only when `--config` names a config that
+  enables `integrations.llm` and its key is set (spec 15); otherwise they are absent from the CLI
+  and its help.
+
+### Packaging and deployment (04b)
+
+- **Wheel**: `uv build --wheel` gives `kestrel-<version>-py3-none-any.whl` with `py.typed`,
+  `_templates/` (configs, universes, `env.example`, examples, strategy template) and
+  `reporting/templates/` (report template and the vendored plotly.js bundle). Console script
+  `kestrel`. Extras: `ml` (lightgbm, scikit-learn), `research` (yfinance), `ai` (anthropic).
+- **Dependency bounds**: every lower bound is the lowest version `uv.lock` resolved (CI runs it);
+  an upper bound only on a major release known to break kestrel (today `apscheduler<4`).
+  `scripts/checks/04b.py` (`deps-floors`) enforces both.
+- **Docker image** (`Dockerfile`): two stages on `python:3.12-slim`; the wheel plus the locked,
+  hash-checked dependencies with `[ml]` and `[ai]` in `/opt/kestrel`; uid and gid 1000; working
+  folder `/app` with the packaged configs and empty `state/`, `data/`, `logs/`, `reports/`,
+  `artifacts/`; no `.env` inside. `ENTRYPOINT ["kestrel"]`, default
+  `run --config configs/paper_crypto.yaml`; `KESTREL_CONFIG` names the config for the health
+  check. `docker-compose.yml`: `restart: always`, `env_file: .env`, bind mounts for those five
+  folders and `configs/` (read-only).
+- **Health check** (`deploy/healthcheck.py`, the image's `HEALTHCHECK`): exit 0 while the next
+  `live.dead_man_bars` bar closes on the market calendar after the last completed cycle (or after
+  the live lock holder started), plus `cycle_offset_s` and `order_timeout_s`, have not all
+  passed; exit 1 otherwise or with neither a heartbeat nor a live lock holder.
+- **Supervision files** (`deploy/`): `systemd/kestrel.service` (Restart=always, hardened),
+  `windows/install-nssm.ps1`, `windows/kestrel-task.xml`, `schedules/state-backup.cron` and
+  `schedules/state-backup.ps1` (daily `kestrel state export`, 30 days kept). Each starts with
+  a header naming how to install and remove it.
 
 ### Shared helpers in the foundation
 

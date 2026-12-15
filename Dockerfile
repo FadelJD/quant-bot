@@ -25,14 +25,13 @@ WORKDIR /src
 COPY pyproject.toml uv.lock README.md LICENSE ./
 COPY src/ src/
 
-# Extras in the image: [ml] so every strategy runs (xs_rank), [ai] so the optional narrative can
-# be switched on in the config. [research] (yfinance) is for backtests only and stays out.
+# The dependencies exactly as uv.lock pins them (hashes checked), without kestrel itself or the
+# dev group, then the wheel on top. Extras: [ml] so every strategy runs (xs_rank), [ai] so the
+# optional narrative can be switched on in the config. [research] (yfinance) is for backtests
+# only and stays out.
 RUN uv build --wheel --out-dir /dist \
-    && uv export --frozen --no-dev --no-emit-project --extra ml --extra ai \
-        --output-file /dist/requirements.txt \
-    && uv venv --python /usr/local/bin/python3 /opt/kestrel \
-    && uv pip install --python /opt/kestrel/bin/python --require-hashes \
-        --requirement /dist/requirements.txt \
+    && UV_PROJECT_ENVIRONMENT=/opt/kestrel uv sync --frozen --no-dev --no-install-project \
+        --extra ml --extra ai --python /usr/local/bin/python3 \
     && uv pip install --python /opt/kestrel/bin/python --no-deps /dist/kestrel-*.whl \
     && uv pip check --python /opt/kestrel/bin/python
 
