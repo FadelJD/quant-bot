@@ -34,7 +34,7 @@ def test_d26_json_is_one_document(kestrel_project: Path) -> None:
         ("trials",),
         ("state", "show", "--state-dir", "kept/state"),
         ("report", "--run-id", backtest["run_id"]),
-        ("validate", "--config", short, "--quick", "--show-config"),
+        ("backtest", "--config", short, "--no-validate", "--show-config"),
         ("sweep", "--config", short, "--param", "fast=5", "--jobs", "1"),
         ("halt", "--reason", "check", "--state-dir", "kept/state"),
         ("resume", "--reason", "check", "--state-dir", "kept/state"),
@@ -54,7 +54,7 @@ def test_d26_json_is_one_document(kestrel_project: Path) -> None:
     assert kept["ok"] is True
     assert isinstance(docs["features list"], list) and isinstance(docs["strategies list"], list)
     assert docs["report --run-id " + backtest["run_id"]]["run_id"] == backtest["run_id"]
-    shown = errs[f"validate --config {short} --quick --show-config"]
+    shown = errs[f"backtest --config {short} --no-validate --show-config"]
     assert shown.startswith("# resolved config")  # --show-config moves to stderr
 
 

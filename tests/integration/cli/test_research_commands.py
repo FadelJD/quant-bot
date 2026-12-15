@@ -67,10 +67,6 @@ def test_backtest_runs_a_quick_validation_by_default(kestrel_project: Path, shor
     trials = jok("trials", "--strategy", "sma_cross")
     assert trials["trials"] == {"sma_cross": 1}
     assert {r["kind"] for r in trials["runs"]} >= {"backtest", "validation"}
-    human = ok("backtest", "--config", short).stdout
-    assert f"sma_cross: {out['run_id']}" in human
-    assert "verdict: " in human and "(quick)" in human and "n_trials" in human
-    assert f"report: {out['report']}" in human
 
 
 def test_backtest_options(kestrel_project: Path) -> None:
@@ -103,7 +99,9 @@ def test_validate_quick_with_a_trial_count(kestrel_project: Path, short: str) ->
     report = (folder / "report.html").read_text(encoding="utf-8")
     assert f"Validation verdict: {out['verdict'].upper()}" in report
     human = ok("validate", "--config", short, "--quick").stdout
-    assert f"sma_cross validation: {out['run_id']}" in human and "verdict: " in human
+    assert f"sma_cross validation: {out['run_id']}" in human
+    assert f"verdict: {out['verdict']} (quick)" in human and "n_trials" in human
+    assert f"report: {out['report']}" in human
     fails(2, "validate", "--config", short, "--n-trials", "0")  # click: out of range
 
 
