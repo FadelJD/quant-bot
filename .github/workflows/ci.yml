@@ -95,17 +95,14 @@ jobs:
         shell: pwsh
         run: uv run python scripts/checks/04c.py --only quickstart --shell powershell
 
-      # ------------------------------------------------------------ not enforced yet
+      # ------------------------------------------------- enforced from plan 05 (wave 5 gate)
       - name: Tests with coverage
-        # Plan 05 switches this on (85% overall, 100% on backtest/, risk/, validation/).
-        continue-on-error: true
+        # 85% overall, with pytest-randomly's random order and one xdist worker per CPU.
         run: >-
           uv run pytest -m "unit or integration" --cov --cov-report=xml --cov-report=term
           --cov-fail-under=85 -n auto
 
       - name: Coverage 100% on backtest, risk, validation
-        # Plan 05 switches this on.
-        continue-on-error: true
         run: >-
           uv run coverage report
           --include="src/kestrel/backtest/*,src/kestrel/risk/*,src/kestrel/validation/*"
@@ -207,8 +204,7 @@ jobs:
     name: benchmark (ubuntu)
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    # Plan 05 switches this on (spec section 9: 60 s target).
-    continue-on-error: true
+    # Enforced from plan 05 (spec section 9: the spec workload backtest under 60 s).
     env:
       UV_NO_SYNC: "1"
     steps:

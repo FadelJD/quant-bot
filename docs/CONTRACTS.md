@@ -67,9 +67,9 @@ table.
 | Lock file current (`deps` job) | `uv lock --check` | plan 04b |
 | Docker build (`docker` job, Ubuntu) | `docker build --check`, `docker build`; uid 1000, health check, no `.env` or state in the image; `kestrel doctor --offline` and `kestrel run --rehearse 1d` with `--network none`; `xs_rank` in the image; health check script; `docker compose config` | plan 04b |
 | Deploy files (`deploy`, `deploy-windows` jobs) | `systemd-analyze verify` with nothing reported; both `.ps1` files parse (Windows PowerShell 5.1) with no PSScriptAnalyzer error | plan 04b |
-| Tests and coverage | `pytest -m "unit or integration" --cov --cov-fail-under=85 -n auto` | plan 05 (present, `continue-on-error` until then) |
-| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 (present, `continue-on-error` until then) |
-| Benchmark | `pytest -m benchmark --benchmark-only` (Ubuntu) | plan 05 (present, `continue-on-error`) |
+| Tests and coverage | `pytest -m "unit or integration" --cov --cov-fail-under=85 -n auto` | plan 05 (wave 5 gate) |
+| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 (wave 5 gate) |
+| Benchmark | `pytest -m benchmark --benchmark-only` (Ubuntu) | plan 05 (wave 5 gate) |
 | Vulnerability audit (`deps` job) | `uv audit --frozen` | never blocking: information only (advisories change daily) |
 | Task Scheduler XML registers (`deploy-windows`) | `Register-ScheduledTask -Xml` on the runner | never blocking: information only (runner policy) |
 

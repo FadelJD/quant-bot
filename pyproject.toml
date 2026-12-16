@@ -170,7 +170,7 @@ filterwarnings = [
 ]
 
 # ---------------------------------------------------------------- coverage
-# CI turns the gates on after wave 5 (85% overall, 100% on backtest/, risk/, validation/).
+# CI enforces both gates from plan 05 (85% overall, 100% on backtest/, risk/, validation/).
 [tool.coverage.run]
 source = ["src/kestrel"]
 branch = true
