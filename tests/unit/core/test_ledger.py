@@ -13,7 +13,7 @@ import subprocess
 import typing
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import numpy as np
@@ -367,3 +367,11 @@ def test_file_sha256_normalises_line_endings(tmp_path: Path) -> None:
     b.write_bytes(b"line one\nline two\n")
     assert ledger_mod._file_sha256(a) == ledger_mod._file_sha256(b)
     assert ledger_mod._file_sha256(tmp_path / "missing") is None
+
+
+def test_d33_canonical_json_writes_windows_paths_with_slashes() -> None:
+    # "The same text for equal values on every platform": a Windows path renders as on POSIX.
+    win = PureWindowsPath("data") / "cache"
+    assert str(win) == "data\\cache"
+    assert canonical_json({"path": win}) == canonical_json({"path": Path("data") / "cache"})
+    assert canonical_json({"path": win}) == '{"path":"data/cache"}'

@@ -10,9 +10,10 @@ import hashlib
 import importlib.resources
 import json
 import re
+import sys
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from pathlib import Path, PosixPath
+from pathlib import Path, PosixPath, WindowsPath
 from typing import Any
 
 import pydantic
@@ -268,14 +269,23 @@ def test_with_strategy_switches_params_and_leaves_the_original() -> None:
 # --------------------------------------------------------------------------- fingerprints (D29)
 
 
-class _WindowsStylePath(PosixPath):
-    """A path that prints with backslashes, as ``WindowsPath`` does on Windows."""
+if sys.platform == "win32":
+    _NativePath = WindowsPath
+else:
+    _NativePath = PosixPath
+
+
+class _WindowsStylePath(_NativePath):
+    """A path that prints with backslashes, as ``WindowsPath`` does on Windows, on every OS.
+
+    It derives from the platform's concrete path class: ``PosixPath`` cannot be created on Windows.
+    """
 
     def __str__(self) -> str:
         return super().__str__().replace("/", "\\")
 
     def as_posix(self) -> str:
-        return super().__str__()
+        return super().__str__().replace("\\", "/")
 
 
 def _as_on_windows(cfg: RunConfig) -> RunConfig:
@@ -295,9 +305,10 @@ def _as_on_windows(cfg: RunConfig) -> RunConfig:
 def test_d29_same_config_same_run_id_and_dump_with_windows_paths() -> None:
     cfg = make_run_config(backtest={"start": "2022-01-01", "end": "2022-03-31"})
     win = _as_on_windows(cfg)
-    # The trap D29 fell into: the platform's own JSON dump differs on Windows.
+    # The trap D29 fell into: the platform's own JSON dump writes Windows paths with
+    # backslashes, so it differs from the portable form (on Linux it also differs from cfg's).
     assert win.model_dump(mode="json")["data"]["cache_dir"] == "data\\cache"
-    assert win.model_dump(mode="json") != cfg.model_dump(mode="json")
+    assert win.model_dump(mode="json") != win.portable_dump()
     # Every config dump that leaves the process is platform-neutral.
     assert win.portable_dump() == cfg.portable_dump()
     assert win.portable_dump()["data"]["cache_dir"] == "data/cache"
@@ -305,11 +316,12 @@ def test_d29_same_config_same_run_id_and_dump_with_windows_paths() -> None:
     assert win.canonical_json() == cfg.canonical_json()
     assert win.fingerprint() == cfg.fingerprint()
     assert run_id_for(win, "sma_cross") == run_id_for(cfg, "sma_cross")
-    # On POSIX the portable dump is byte-identical to the old one, so no run id moved.
-    assert cfg.portable_dump() == cfg.model_dump(mode="json")
-    digest = hashlib.sha256(
-        json.dumps(cfg.model_dump(mode="json"), sort_keys=True).encode()
-    ).hexdigest()[:8]
+    # On POSIX the portable dump is byte-identical to the old native one, so no run id moved.
+    # (A POSIX-only claim: on Windows the native dump is the backslash form D29 replaced.)
+    if sys.platform != "win32":
+        assert cfg.portable_dump() == cfg.model_dump(mode="json")
+    portable = json.dumps(cfg.portable_dump(), sort_keys=True).encode()
+    digest = hashlib.sha256(portable).hexdigest()[:8]
     assert run_id_for(cfg, "sma_cross").endswith(f"-{digest}")
     # The backtest result carries the same config section on both platforms.
     frames = synthetic_frames(
@@ -478,3 +490,11 @@ def test_secrets_never_appear_in_logs(tmp_path: Path, monkeypatch: pytest.Monkey
     text = "".join(p.read_text(encoding="utf-8") for p in (tmp_path / "logs").glob("*.jsonl"))
     assert "doctor" in text and "raw" in text
     assert key not in text and secret not in text
+
+
+def test_d33_to_yaml_writes_windows_paths_with_slashes() -> None:
+    # The YAML kestrel prints before a run is the same file on Windows and Linux.
+    cfg = make_run_config()
+    win = _as_on_windows(cfg)
+    assert win.to_yaml() == cfg.to_yaml()
+    assert yaml.safe_load(win.to_yaml())["data"]["cache_dir"] == "data/cache"
