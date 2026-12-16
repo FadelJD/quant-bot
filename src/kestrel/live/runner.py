@@ -726,6 +726,8 @@ class LiveRunner:
                     self._cycle(cyc, crash_at)
                 except AdapterError as exc:
                     self._on_adapter_error(cyc, exc)
+                    if cyc.step >= 5:
+                        self._reread_after_error(cyc)
                     self._persist(cyc, None)
                     self._summarise(cyc)
                 except DataError as exc:
@@ -1319,6 +1321,24 @@ class LiveRunner:
         cyc.event("adapter_error", error=str(exc), step=cyc.step)
         cyc.status = "adapter_error"
         self._count_adapter_error(cyc, str(exc))
+
+    def _reread_after_error(self, cyc: _Cycle) -> None:
+        """After an adapter error in step 5 or later, persist the post-trade book (spec 13).
+
+        Orders may have filled before the error, so the step-1 snapshot next to their fills would
+        be a mixed state (and a false drift on the next cycle). If this re-read fails too, the
+        snapshot is kept and marked stale; the next cycle's reconcile trusts the broker.
+        """
+        try:
+            self._reread(cyc)
+        except AdapterError as exc:
+            log.error("snapshot_stale", error=str(exc))
+            cyc.event(
+                "snapshot_stale",
+                error=str(exc),
+                note="the broker could not be re-read after trading; step-1 snapshot kept",
+            )
+            cyc.summary["snapshot_stale"] = True
 
     # ------------------------------------------------------------------ steps 6 and 7
 
