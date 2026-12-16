@@ -1,0 +1,3 @@
+# MockAdapter scenario: every order stays "open" for 30 simulated seconds, then fills at the
+# price when it came due (advance the SimClock past it, then read the order again).
+latency_seconds: 30

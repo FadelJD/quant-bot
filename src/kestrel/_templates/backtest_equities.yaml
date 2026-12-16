@@ -1,0 +1,25 @@
+# Daily US equities research on Alpaca bars (needs APCA_API_KEY_ID / APCA_API_SECRET_KEY).
+#   kestrel backtest --config configs/backtest_equities.yaml --strategy sma_cross
+market: equities
+timeframe: 1d
+universe: us_large_cap_30
+data:
+  source: alpaca
+  allow_gaps: true
+strategy:
+  name: boll_revert          # the default; --strategy X runs params_by_name.X instead
+  # params must equal params_by_name.<name> (kestrel refuses a mismatch)
+  params: { window: 20, k: 2.0, rsi_entry: 30, max_hold_bars: 10 }
+  params_by_name:
+    sma_cross: { fast: 20, slow: 50 }
+    boll_revert: { window: 20, k: 2.0, rsi_entry: 30, max_hold_bars: 10 }
+    # xs_rank needs the [ml] extra: pip install 'kestrel[ml]'
+    xs_rank: { horizon: 20, retrain_every: 60, rebalance_every: 5, top_k: 5 }
+risk:
+  max_weight_per_symbol: 0.2
+backtest:
+  start: 2022-01-01
+  end: 2025-12-31
+  initial_cash: 100000
+  fees: { rate_bps: 2 }
+display_tz: Asia/Bangkok

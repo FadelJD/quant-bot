@@ -11,7 +11,9 @@ import pandas as pd
 
 from kestrel.types import MarketMeta, Side
 
-OrderStatus = Literal["new", "open", "filled", "partially_filled", "cancelled", "rejected", "expired"]
+OrderStatus = Literal[
+    "new", "open", "filled", "partially_filled", "cancelled", "rejected", "expired"
+]
 
 
 @dataclass(frozen=True)

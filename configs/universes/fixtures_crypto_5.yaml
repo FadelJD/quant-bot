@@ -1,0 +1,6 @@
+# The five crypto pairs under tests/fixtures/crypto/ (2024-01-01 to 2025-12-31, daily).
+# Use with data.source: fixtures to run a backtest offline on the committed fixtures.
+market: crypto
+as_of: "2026-12-10"
+note: "Fixture set: synthetic until the owner runs scripts/fetch_fixtures.py. Survivorship bias applies to the real set."
+symbols: [BTC/USDT, ETH/USDT, SOL/USDT, BNB/USDT, XRP/USDT]

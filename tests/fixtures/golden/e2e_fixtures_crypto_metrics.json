@@ -1,0 +1,511 @@
+{
+  "banners": [],
+  "config": {
+    "adapter": {
+      "exchange": "binance",
+      "kind": "mock",
+      "mock_scenario": null
+    },
+    "artifacts_dir": "artifacts",
+    "backtest": {
+      "end": "2025-12-31",
+      "fees": {
+        "rate_bps": 10.0
+      },
+      "fill_at": "next_open",
+      "initial_cash": 100000.0,
+      "max_participation": 0.05,
+      "participation_basis": "prev_bar",
+      "seed": 42,
+      "slippage": {
+        "base_bps": 5.0,
+        "cap_bps": 50.0,
+        "impact_k": 0.1
+      },
+      "start": "2024-01-01"
+    },
+    "data": {
+      "allow_gaps": false,
+      "cache_dir": "data/cache",
+      "cross_check_source": null,
+      "cross_check_tolerance": 0.005,
+      "exchange": "binance",
+      "fixtures_dir": "fixtures",
+      "manifest_path": "data/manifest.json",
+      "max_partition_mb": 50,
+      "rate_limit_per_second": 5.0,
+      "source": "fixtures"
+    },
+    "display_tz": "Asia/Bangkok",
+    "integrations": {
+      "llm": {
+        "effort": "low",
+        "enabled": false,
+        "max_output_tokens": 800,
+        "model": null,
+        "monthly_token_budget": 200000,
+        "price_table": {},
+        "provider": "auto"
+      },
+      "news": {
+        "enabled": false,
+        "max_headlines": 5
+      }
+    },
+    "live": {
+      "cycle_offset_s": 5,
+      "daily_report_time": "08:00",
+      "dead_man_bars": 3,
+      "drift_notify_fraction": 0.01,
+      "heartbeat_path": null,
+      "order_timeout_s": 60,
+      "poll_interval_s": 2.0,
+      "state_dir": "state",
+      "weekly_report_day": "mon"
+    },
+    "market": "crypto",
+    "notify": {
+      "kind": "auto",
+      "rate_limit_minutes": 15
+    },
+    "reports_dir": "reports",
+    "risk": {
+      "backtest_halts": "record",
+      "max_consecutive_adapter_errors": 5,
+      "max_daily_loss": 0.03,
+      "max_drawdown": 0.15,
+      "max_gross_exposure": 1.0,
+      "max_orders_per_bar": 20,
+      "max_weight_per_symbol": 0.25,
+      "rebalance_band": 0.02,
+      "sizing": "fixed_fraction",
+      "stale_data_bars": 2,
+      "stale_notify_after": 3,
+      "target_vol": 0.15,
+      "vol_lookback": 20
+    },
+    "strategy": {
+      "name": "sma_cross",
+      "params": {
+        "fast": 10,
+        "slow": 30
+      },
+      "params_by_name": {}
+    },
+    "timeframe": "1d",
+    "universe": "fixtures_crypto_5",
+    "universe_dir": "configs/universes",
+    "validation": {
+      "bootstrap_block": 20,
+      "bootstrap_resamples": 1000,
+      "cost_stress_multiplier": 2.0,
+      "dsr_caution": 0.95,
+      "dsr_fail": 0.9,
+      "lookahead_audit_bars": 20,
+      "max_plausible_hit_rate": 0.9,
+      "max_plausible_sharpe": 5.0,
+      "mc_resamples": 1000,
+      "memorisation_resamples": 5,
+      "memorisation_retention": 0.25,
+      "min_trades": 30,
+      "n_trials": null,
+      "n_windows": 6,
+      "oos_is_ratio_caution": 0.5,
+      "oos_is_ratio_fail": 0.3,
+      "quick": false,
+      "ruin_probability_caution": 0.05,
+      "sensitivity_drop": 0.5,
+      "sensitivity_step": 0.2,
+      "walk_forward_mode": "rolling"
+    }
+  },
+  "market": "crypto",
+  "metrics": {
+    "avg_bars_held": 17.3757225434,
+    "avg_loss": -1030.25954058,
+    "avg_win": 594.952387317,
+    "by_regime": {
+      "trend_regime_200=0": {
+        "n_bars": 390.0,
+        "sharpe": -1.74371572967,
+        "total_return": -0.342097695304
+      },
+      "trend_regime_200=1": {
+        "n_bars": 142.0,
+        "sharpe": 1.65317130158,
+        "total_return": 0.15154928069
+      },
+      "vol_regime_20_250=0": {
+        "n_bars": 172.0,
+        "sharpe": 1.58195771154,
+        "total_return": 0.154988090359
+      },
+      "vol_regime_20_250=1": {
+        "n_bars": 177.0,
+        "sharpe": -2.2117843523,
+        "total_return": -0.223313427072
+      },
+      "vol_regime_20_250=2": {
+        "n_bars": 113.0,
+        "sharpe": 0.347335294841,
+        "total_return": 0.0172566014279
+      }
+    },
+    "cagr": -0.131534979668,
+    "calmar": -0.361912542139,
+    "clamped_shorts": 0,
+    "end": "2025-12-31T00:00:00+00:00",
+    "exposure": 0.521584173077,
+    "fees_paid": 3301.99407686,
+    "fees_pct_of_gross_pnl": 0.169029453946,
+    "fill_at": "next_open",
+    "final_equity": 75423.149154,
+    "halts": [
+      {
+        "reason": "daily loss -3.04% exceeds 3%",
+        "ts": "2024-02-15T00:00:00+00:00"
+      },
+      {
+        "reason": "daily loss -3.11% exceeds 3%",
+        "ts": "2024-06-24T00:00:00+00:00"
+      },
+      {
+        "reason": "drawdown -15.02% exceeds 15%",
+        "ts": "2024-06-25T00:00:00+00:00"
+      },
+      {
+        "reason": "daily loss -3.15% exceeds 3%",
+        "ts": "2024-07-18T00:00:00+00:00"
+      },
+      {
+        "reason": "drawdown -15.46% exceeds 15%",
+        "ts": "2024-08-20T00:00:00+00:00"
+      },
+      {
+        "reason": "daily loss -3.08% exceeds 3%",
+        "ts": "2024-10-25T00:00:00+00:00"
+      },
+      {
+        "reason": "drawdown -15.03% exceeds 15%",
+        "ts": "2025-05-26T00:00:00+00:00"
+      },
+      {
+        "reason": "daily loss -3.18% exceeds 3%",
+        "ts": "2025-07-10T00:00:00+00:00"
+      },
+      {
+        "reason": "drawdown -15.31% exceeds 15%",
+        "ts": "2025-12-29T00:00:00+00:00"
+      }
+    ],
+    "hit_rate": 0.543352601156,
+    "initial_equity": 100000.0,
+    "kurtosis": 4.08169766465,
+    "max_drawdown": -0.363444104177,
+    "max_drawdown_duration_bars": 655,
+    "n_bars": 731,
+    "n_round_trips": 173,
+    "n_trades": 246,
+    "participation_basis": "prev_bar",
+    "profit_factor": 0.687125915944,
+    "sharpe": -0.53625741242,
+    "skew": 0.243888595034,
+    "slippage_paid": 1739.83491487,
+    "sortino": -0.759053857452,
+    "start": "2024-01-01T00:00:00+00:00",
+    "total_return": -0.24576850846,
+    "turnover_annual": 9.40712364807,
+    "volatility": 0.218528113946
+  },
+  "n_events": 16,
+  "n_round_trips": 173,
+  "n_trades": 246,
+  "params": {
+    "fast": 10,
+    "max_positions": 20,
+    "slow": 30
+  },
+  "provisional": false,
+  "run_id": "sma_cross-crypto-20240101-20251231-085e6559",
+  "schema_version": 2,
+  "strategy": "sma_cross",
+  "timeframe": "1d",
+  "validation": {
+    "bootstrap": {
+      "ci_high": 0.76590581357,
+      "ci_low": -1.90053801994,
+      "n_obs": 730,
+      "sharpe": -0.53625741242
+    },
+    "checks": {
+      "bootstrap_ci_low": -1.90053801994,
+      "bootstrap_n_obs": 730,
+      "cost_stress_flag": "ok",
+      "dsr": 0.225108137351,
+      "fraction_positive_oos": 0.333333333333,
+      "implausible": false,
+      "implausible_reason": "",
+      "lookahead_passed": true,
+      "memorisation": false,
+      "memorisation_reason": "",
+      "n_round_trips": 173,
+      "n_trades": 246,
+      "n_trials": 1,
+      "n_windows": 6,
+      "oos_is_ratio": null,
+      "probability_of_ruin": 1.0,
+      "sharp_peak": false,
+      "sharpe": -0.53625741242,
+      "trials_source": "ledger"
+    },
+    "config_fingerprint": "52790b0d5f090a9906f1585f450139d76d883d5cffd23a4ea4a9227b632a58f7",
+    "cost_stress": {
+      "flag": "ok",
+      "multiplier": 2.0,
+      "sharpe_base": -0.53625741242,
+      "sharpe_stressed": -0.668362783657
+    },
+    "deflated_sharpe": {
+      "dsr": 0.225108137351,
+      "n_trials": 1,
+      "psr_vs_zero": 0.225108137351,
+      "sr_star": 0.0
+    },
+    "lookahead_audit": {
+      "first_mismatch_ts": null,
+      "n_bars_checked": 20,
+      "passed": true
+    },
+    "market": "crypto",
+    "memorisation": {
+      "flagged": false,
+      "original_sharpe": -0.53625741242,
+      "reason": "",
+      "resampled_sharpes": [],
+      "retained": null
+    },
+    "monte_carlo": {
+      "median_max_drawdown": -0.314084355064,
+      "n_trades": 173,
+      "p05_max_drawdown": -0.393609014169,
+      "probability_of_ruin": 1.0
+    },
+    "params": {
+      "fast": 10,
+      "max_positions": 20,
+      "slow": 30
+    },
+    "quick": false,
+    "reasons": [
+      "fail: deflated Sharpe probability 0.23 is below the 0.90 threshold (1 trial, from the trial ledger)",
+      "fail: walk-forward shows no edge: the mean in-sample and out-of-sample Sharpes are not positive (in-sample -0.53, out-of-sample -0.97)",
+      "caution: only 33% of walk-forward windows have a positive out-of-sample return (threshold 50%)",
+      "caution: bootstrap 95% interval on Sharpe includes zero (low -1.90)",
+      "caution: Monte Carlo probability of a 15% drawdown is 100%, above the 5% threshold"
+    ],
+    "run_id": "sma_cross-crypto-20240101-20251231-085e6559",
+    "schema_version": 2,
+    "sensitivity": {
+      "axes": [
+        "fast",
+        "slow"
+      ],
+      "centre": -0.53625741242,
+      "min_neighbour": -1.30998671204,
+      "points": [
+        {
+          "params": {
+            "fast": 8,
+            "max_positions": 20,
+            "slow": 24
+          },
+          "sharpe": -1.30998671204
+        },
+        {
+          "params": {
+            "fast": 8,
+            "max_positions": 20,
+            "slow": 30
+          },
+          "sharpe": -1.12773060993
+        },
+        {
+          "params": {
+            "fast": 8,
+            "max_positions": 20,
+            "slow": 36
+          },
+          "sharpe": -0.509808803111
+        },
+        {
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 24
+          },
+          "sharpe": -1.07507931514
+        },
+        {
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          },
+          "sharpe": -0.53625741242
+        },
+        {
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 36
+          },
+          "sharpe": -0.399478831782
+        },
+        {
+          "params": {
+            "fast": 12,
+            "max_positions": 20,
+            "slow": 24
+          },
+          "sharpe": -1.07178252236
+        },
+        {
+          "params": {
+            "fast": 12,
+            "max_positions": 20,
+            "slow": 30
+          },
+          "sharpe": -0.837090450766
+        },
+        {
+          "params": {
+            "fast": 12,
+            "max_positions": 20,
+            "slow": 36
+          },
+          "sharpe": -0.568527755485
+        },
+        {
+          "params": {
+            "fast": 10,
+            "max_positions": 16,
+            "slow": 30
+          },
+          "sharpe": -0.53625741242
+        },
+        {
+          "params": {
+            "fast": 10,
+            "max_positions": 24,
+            "slow": 30
+          },
+          "sharpe": -0.53625741242
+        }
+      ],
+      "sharp_peak": false
+    },
+    "strategy": "sma_cross",
+    "trials": {
+      "n_trials": 1,
+      "sharpe_variance": null,
+      "source": "ledger"
+    },
+    "verdict": "fail",
+    "walk_forward": {
+      "fraction_positive": 0.333333333333,
+      "fraction_positive_oos": 0.333333333333,
+      "is_sharpe_mean": -0.533437150039,
+      "mode": "rolling",
+      "oos_is_ratio": null,
+      "oos_sharpe_mean": -0.967677306178,
+      "windows": [
+        {
+          "is_end": "2024-05-10T00:00:00+00:00",
+          "is_sharpe": 1.37010495385,
+          "is_start": "2024-02-01T00:00:00+00:00",
+          "oos_end": "2024-08-18T00:00:00+00:00",
+          "oos_return": -0.197816127126,
+          "oos_sharpe": -3.64673817486,
+          "oos_start": "2024-05-11T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        },
+        {
+          "is_end": "2024-08-18T00:00:00+00:00",
+          "is_sharpe": -3.64673817486,
+          "is_start": "2024-05-11T00:00:00+00:00",
+          "oos_end": "2024-11-26T00:00:00+00:00",
+          "oos_return": -0.125137751159,
+          "oos_sharpe": -2.41361020698,
+          "oos_start": "2024-08-19T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        },
+        {
+          "is_end": "2024-11-26T00:00:00+00:00",
+          "is_sharpe": -2.41361020698,
+          "is_start": "2024-08-19T00:00:00+00:00",
+          "oos_end": "2025-03-06T00:00:00+00:00",
+          "oos_return": 0.0334422291969,
+          "oos_sharpe": 0.596497400064,
+          "oos_start": "2024-11-27T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        },
+        {
+          "is_end": "2025-03-06T00:00:00+00:00",
+          "is_sharpe": 0.596497400064,
+          "is_start": "2024-11-27T00:00:00+00:00",
+          "oos_end": "2025-06-14T00:00:00+00:00",
+          "oos_return": -0.0279279896323,
+          "oos_sharpe": -0.424857590343,
+          "oos_start": "2025-03-07T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        },
+        {
+          "is_end": "2025-06-14T00:00:00+00:00",
+          "is_sharpe": -0.424857590343,
+          "is_start": "2025-03-07T00:00:00+00:00",
+          "oos_end": "2025-09-22T00:00:00+00:00",
+          "oos_return": 0.0784237626059,
+          "oos_sharpe": 1.31798071803,
+          "oos_start": "2025-06-15T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        },
+        {
+          "is_end": "2025-09-22T00:00:00+00:00",
+          "is_sharpe": 1.31798071803,
+          "is_start": "2025-06-15T00:00:00+00:00",
+          "oos_end": "2025-12-31T00:00:00+00:00",
+          "oos_return": -0.0747579957862,
+          "oos_sharpe": -1.23533598298,
+          "oos_start": "2025-09-23T00:00:00+00:00",
+          "params": {
+            "fast": 10,
+            "max_positions": 20,
+            "slow": 30
+          }
+        }
+      ]
+    }
+  },
+  "validation_note": null,
+  "verdict": "fail"
+}

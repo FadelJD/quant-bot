@@ -1,0 +1,2 @@
+# MockAdapter scenario: every quote is stamped 600 s (10 minutes) before clock.now().
+stale_quote_seconds: 600

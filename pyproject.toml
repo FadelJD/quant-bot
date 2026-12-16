@@ -16,30 +16,37 @@ classifiers = [
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Topic :: Office/Business :: Financial :: Investment",
+  "Typing :: Typed",
 ]
+# Dependency rules (plan 04b; scripts/checks/04b.py `deps-floors` enforces them):
+# - every lower bound is the lowest version uv.lock resolved, so CI has run the floor;
+# - an upper bound only on a major release known to break kestrel (APScheduler 4 rewrote its API);
+# - after changing a bound: `uv lock`, then commit uv.lock with it.
 dependencies = [
-  "pandas>=2.2,<4",
-  "numpy>=1.26,<3",
-  "pyarrow>=15",
-  "pydantic>=2.6,<3",
-  "pydantic-settings>=2.2,<3",
-  "pyyaml>=6.0",
-  "typer>=0.12",
-  "rich>=13.7",
-  "structlog>=24.1",
-  "httpx>=0.27",
-  "apscheduler>=3.10,<4",
-  "ccxt>=4.3",
-  "alpaca-py>=0.30",
-  "jinja2>=3.1",
-  "plotly>=5.20",
-  "python-telegram-bot>=21.0",
-  "pandas-market-calendars>=4.4",
+  "pandas>=3.1.2",
+  "numpy>=2.4.6",
+  "pyarrow>=26.0.1",
+  "pydantic>=2.14.4",
+  "pydantic-settings>=2.16.4",
+  "pyyaml>=6.0.4",
+  "typer>=0.29.3",
+  "rich>=15.0.0",
+  "structlog>=26.1.0",
+  "httpx>=0.28.1",
+  "apscheduler>=3.11.3,<4",
+  "ccxt>=4.5.97",
+  "alpaca-py>=0.45.0",
+  "jinja2>=3.1.6",
+  "plotly>=7.2.0",
+  "python-telegram-bot>=22.8",
+  "pandas-market-calendars>=5.7.1",
+  "psutil>=7.2.2",
 ]
 
 [project.optional-dependencies]
-ml = ["lightgbm>=4.3", "scikit-learn>=1.4"]
-research = ["yfinance>=0.2.40"]
+ml = ["lightgbm>=4.7.0", "scikit-learn>=1.9.1"]
+research = ["yfinance>=1.8.0"]
+ai = ["anthropic>=2.21.0"]
 
 [project.urls]
 Homepage = "https://github.com/FadelJD/quant-bot"
@@ -50,20 +57,22 @@ kestrel = "kestrel.cli:app"
 
 [dependency-groups]
 dev = [
-  "pytest>=8.2",
-  "pytest-cov>=5.0",
-  "pytest-xdist>=3.6",
-  "pytest-benchmark>=4.0",
-  "hypothesis>=6.100",
-  "freezegun>=1.5",
-  "respx>=0.21",
-  "ruff>=0.5",
-  "mypy>=1.10",
-  "pre-commit>=3.7",
-  "import-linter>=2.0",
-  "detect-secrets>=1.5",
-  "pandas-stubs>=2.2",
-  "types-PyYAML>=6.0",
+  "pytest>=9.2.0",
+  "pytest-cov>=7.1.0",
+  "pytest-xdist>=3.8.0",
+  "pytest-benchmark>=5.3.1",
+  "pytest-randomly>=5.1.0",
+  "hypothesis>=6.170.40",
+  "freezegun>=1.5.5",
+  "respx>=0.23.1",
+  "ruff>=0.17.7",
+  "mypy>=2.4.1",
+  "pre-commit>=4.7.0",
+  "import-linter>=2.17",
+  "detect-secrets>=1.5.0",
+  "pandas-stubs>=3.1.2.261202",
+  "types-PyYAML>=6.0.12.20261206",
+  "types-psutil>=7.2.2.20261206",
 ]
 
 [build-system]
@@ -84,6 +93,8 @@ default-groups = ["dev"]
 line-length = 100
 target-version = "py311"
 src = ["src", "tests"]
+# Python only: Markdown code blocks in docs/ and plans/ are prose, not formatted sources.
+include = ["*.py", "*.pyi", "**/pyproject.toml"]
 
 [tool.ruff.lint]
 select = [
@@ -97,6 +108,7 @@ select = [
   "SIM",              # simplify
   "RUF",              # ruff-specific
   "T20",              # no stray print() in library code
+  "BLE",              # blind except: only where justified with a noqa reason (spec section 5)
 ]
 ignore = [
   "D100", "D104", "D105", "D107",  # module/package/magic/__init__ docstrings
@@ -107,7 +119,8 @@ ignore = [
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "T20", "DTZ"]
 "scripts/**" = ["D", "T20"]
-"src/kestrel/cli.py" = ["T20"]
+"deploy/**" = ["T20"]  # command-line health check prints its one-line verdict
+"src/kestrel/cli.py" = ["T20", "B008"]  # typer declares options as call defaults
 
 [tool.ruff.lint.pydocstyle]
 convention = "google"
@@ -128,32 +141,50 @@ plugins = ["pydantic.mypy"]
 module = [
   "ccxt.*", "alpaca.*", "lightgbm.*", "sklearn.*", "plotly.*",
   "pandas_market_calendars.*", "telegram.*", "apscheduler.*", "yfinance.*",
-  "pyarrow.*", "structlog.*",
+  "pyarrow.*", "structlog.*", "anthropic.*",
 ]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
+# Owned by plan 05 (with [tool.coverage.*]). tests/README.md explains the tiers and the guards that
+# tests/conftest.py applies to every test (socket guard, scrubbed environment, own working folder).
 [tool.pytest.ini_options]
+minversion = "9.0"
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -p no:cacheprovider"
+addopts = "-ra --strict-markers --strict-config -p no:cacheprovider"
 markers = [
-  "unit: fast tests, no network, no disk beyond tmp_path (default)",
-  "integration: mock adapters and SimClock, may take up to two minutes",
-  "contract: real paper endpoints; only with KESTREL_INTEGRATION=1, never in CI",
-  "slow: long-running tests",
-  "benchmark: performance tests",
+  "unit: fast and isolated; default tier outside tests/integration/ (whole set under 10 s)",
+  "integration: mock adapters, SimClock, in-process CLI; default in tests/integration/ (2 min)",
+  "contract: real paper endpoints; skipped unless KESTREL_INTEGRATION=1; never in CI",
+  "slow: a long test within the integration, contract or benchmark tier (never unit)",
+  "benchmark: performance; pytest -m benchmark --benchmark-only (not in unit or integration)",
 ]
+xfail_strict = true
+# Warnings that fail a test (plan 05 quality gate 2): kestrel's own warning, every FutureWarning
+# (pandas' included), and pandas 3's warning for behaviour removed in pandas 4.
 filterwarnings = [
-  "error::kestrel.errors.NaiveDatetimeWarning",
+  # error::kestrel.errors.NaiveDatetimeWarning is added in tests/conftest.py (pytest_configure):
+  # naming a kestrel class here imports kestrel before pytest-cov starts and hides lines from coverage.
+  "error::FutureWarning",
+  "error::pandas.errors.Pandas4Warning",
 ]
 
+# ---------------------------------------------------------------- coverage
+# CI enforces both gates from plan 05 (85% overall, 100% on backtest/, risk/, validation/).
 [tool.coverage.run]
 source = ["src/kestrel"]
 branch = true
-omit = ["src/kestrel/integrations/_providers.py"]
 
 [tool.coverage.report]
-exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "\\.\\.\\.$", "raise NotImplementedError"]
+# Every exclusion has a reason (brief); scripts/checks/05.py enforces both rules below.
+exclude_lines = [
+  # A line marked "# pragma: no cover - <reason>"; a pragma without a reason fails the check.
+  "pragma: no cover",
+  # Imports only the type checker reads; they never run.
+  "if TYPE_CHECKING:",
+  # The bare "..." body of a Protocol method, never executed; the check fails any other one.
+  '^\s*\.\.\.\s*$',
+]
 show_missing = true
 
 # ---------------------------------------------------------------- import-linter
@@ -177,3 +208,9 @@ name = "integrations never feed decisions"
 type = "forbidden"
 source_modules = ["kestrel.strategies", "kestrel.risk", "kestrel.backtest", "kestrel.live.runner"]
 forbidden_modules = ["kestrel.integrations"]
+
+[[tool.importlinter.contracts]]
+name = "notify never imports live or execution"
+type = "forbidden"
+source_modules = ["kestrel.notify"]
+forbidden_modules = ["kestrel.live", "kestrel.execution"]

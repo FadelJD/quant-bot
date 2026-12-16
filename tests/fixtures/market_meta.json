@@ -1,0 +1,112 @@
+{
+  "as_of": "2026-12-10",
+  "schema_version": 1,
+  "source": "synthetic",
+  "symbols": {
+    "AAPL": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "AMZN": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "BNB/USDT": {
+      "lot_step": 0.001,
+      "market": "crypto",
+      "min_notional": 5.0,
+      "taker_fee": 0.001,
+      "tick_size": 0.01
+    },
+    "BTC/USDT": {
+      "lot_step": 1e-05,
+      "market": "crypto",
+      "min_notional": 5.0,
+      "taker_fee": 0.001,
+      "tick_size": 0.01
+    },
+    "ETH/USDT": {
+      "lot_step": 0.0001,
+      "market": "crypto",
+      "min_notional": 5.0,
+      "taker_fee": 0.001,
+      "tick_size": 0.01
+    },
+    "GOOGL": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "JPM": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "KO": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "META": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "MSFT": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "NVDA": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "PG": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "SOL/USDT": {
+      "lot_step": 0.001,
+      "market": "crypto",
+      "min_notional": 5.0,
+      "taker_fee": 0.001,
+      "tick_size": 0.01
+    },
+    "XOM": {
+      "lot_step": 1e-06,
+      "market": "equities",
+      "min_notional": 1.0,
+      "taker_fee": 0.0,
+      "tick_size": 0.01
+    },
+    "XRP/USDT": {
+      "lot_step": 0.1,
+      "market": "crypto",
+      "min_notional": 5.0,
+      "taker_fee": 0.001,
+      "tick_size": 0.0001
+    }
+  }
+}

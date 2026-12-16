@@ -1,0 +1,3 @@
+# MockAdapter scenario: orders for BTC/USDT stay "open" (an order that timed out) until the test
+# calls adapter.settle_open(), which fills them at the price of that moment. Other symbols fill.
+timeout_symbols: [BTC/USDT]

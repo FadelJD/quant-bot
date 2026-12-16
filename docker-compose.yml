@@ -1,0 +1,46 @@
+# kestrel paper loop under Docker Compose: paper and sandbox endpoints only (docs/runbook.md).
+# Install: mkdir -p state data logs reports artifacts && docker compose up -d --build
+# Remove:  docker compose down --rmi local   (state/, data/, logs/, reports/ stay in this folder)
+#
+# Before the first `up`: copy .env.example to .env and fill in the paper keys, and run a full
+# validation on the same config, which `kestrel run` requires (B07):
+#   docker compose run --rm kestrel validate --config configs/paper_crypto.yaml
+# Another config: set KESTREL_CONFIG in .env (it picks the command and the health check's config).
+# The folders are bind mounts written as uid:gid ${KESTREL_UID}:${KESTREL_GID} (default
+# 1000:1000); create them first, as that user, so Docker does not create them owned by root.
+# Status and health: `docker compose ps`; logs: logs/ and `docker compose logs -f`.
+# Plan 04b. The health check is the image's HEALTHCHECK (deploy/healthcheck.py).
+
+name: kestrel
+
+services:
+  kestrel:
+    build:
+      context: .
+    image: kestrel:local
+    command: ["run", "--config", "${KESTREL_CONFIG:-configs/paper_crypto.yaml}"]
+    restart: always
+    init: true
+    env_file:
+      - .env
+    environment:
+      KESTREL_CONFIG: ${KESTREL_CONFIG:-configs/paper_crypto.yaml}
+    user: "${KESTREL_UID:-1000}:${KESTREL_GID:-1000}"
+    volumes:
+      - ./configs:/app/configs:ro
+      - ./state:/app/state
+      - ./data:/app/data
+      - ./logs:/app/logs
+      - ./reports:/app/reports
+      - ./artifacts:/app/artifacts
+    # SIGTERM stops the loop cleanly; give an in-flight order poll time to finish.
+    stop_grace_period: 90s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

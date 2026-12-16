@@ -1,0 +1,3 @@
+# MockAdapter scenario: the next place_order call raises AdapterError (a lost request), and the
+# retry succeeds. fail_calls is consumed one entry at a time, only by the method it names.
+fail_calls: [place_order]
