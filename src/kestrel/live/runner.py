@@ -727,7 +727,8 @@ class LiveRunner:
                     self._cycle(cyc, crash_at)
                 except AdapterError as exc:
                     self._on_adapter_error(cyc, exc)
-                    if cyc.step >= 5:
+                    if cyc.step >= 5 or cyc.orders or cyc.fills:
+                        # Orders may have filled (step 5, or step 2's halt flatten).
                         self._reread_after_error(cyc)
                     self._persist(cyc, None)
                     self._summarise(cyc)
@@ -1324,7 +1325,7 @@ class LiveRunner:
         self._count_adapter_error(cyc, str(exc))
 
     def _reread_after_error(self, cyc: _Cycle) -> None:
-        """After an adapter error in step 5 or later, persist the post-trade book (spec 13).
+        """After an adapter error once trading began, persist the post-trade book (spec 13).
 
         Orders may have filled before the error, so the step-1 snapshot next to their fills would
         be a mixed state (and a false drift on the next cycle). If this re-read fails too, the
