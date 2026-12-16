@@ -272,7 +272,9 @@ class FeatureBuilder:
         carried = prev.iloc[len(prev) - (pos + 1) :]
         if not carried.index.equals(frame.index[: pos + 1]):
             return None
-        numeric = _numeric_columns(frame)
+        # The cached frame never has the data layer's ``filled`` column (build_features strips
+        # it), so compare the stripped input or a gap-filled frame never appends (D32).
+        numeric = _numeric_columns(strip_internal(frame))
         if any(c not in carried.columns for c in numeric):
             return None
         old = frame[numeric].iloc[: pos + 1].to_numpy(dtype=float)
