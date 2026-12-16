@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from kestrel.execution.protocol import Position
 from kestrel.strategies.base import BarContext
 from tests.unit.live.live_rig import RUN_ID, Rig
 
@@ -34,9 +35,11 @@ def rig(tmp_path: Path) -> Iterator[Rig]:
 def venue_without_cost_basis(rig: Rig) -> None:
     """The broker reports every position with ``avg_cost`` 0, as a spot venue through CCXT does."""
     mock = rig.mock
-    rig.adapter.get_positions = lambda: [  # type: ignore[method-assign]
-        replace(p, avg_cost=Decimal(0)) for p in mock.get_positions()
-    ]
+
+    def positions() -> list[Position]:
+        return [replace(p, avg_cost=Decimal(0)) for p in mock.get_positions()]
+
+    vars(rig.adapter)["get_positions"] = positions  # found before RecordingAdapter.__getattr__
 
 
 def want(rig: Rig, weight: float, seen: list[BarContext] | None = None) -> None:
