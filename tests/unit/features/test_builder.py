@@ -154,6 +154,21 @@ def test_new_bars_are_appended_incrementally_and_equal_a_fresh_build(new_rows: i
     assert_same(out, build_features(full, WINDOW))
 
 
+def test_d32_gap_filled_frames_are_appended_incrementally() -> None:
+    # A data-layer frame with ``allow_gaps`` carries the internal ``filled`` column. The cached
+    # features never have it (build_features strips it), so the append must compare the stripped
+    # input, not decline because ``filled`` is missing from the cached frame.
+    full = priced()
+    full["filled"] = False
+    full.loc[full.index[50], "filled"] = True
+    fb = FeatureBuilder()
+    fb.build({"X": full.iloc[:-1]}, WINDOW, timeframe="1d")
+    out = fb.build({"X": full}, WINDOW, timeframe="1d")["X"]
+    assert fb.incremental == 1 and fb.misses == 1
+    assert "filled" not in out.columns
+    assert_same(out, build_features(full, WINDOW))
+
+
 def test_a_sliding_window_appends_and_blanks_the_new_lookback_rows() -> None:
     full = priced()
     fb = FeatureBuilder()
