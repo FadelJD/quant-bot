@@ -93,6 +93,7 @@ from kestrel.notify.base import Alert, ConsoleNotifier, Notifier, close_notifier
 from kestrel.risk.breach import BREACH_KINDS, BreachKind
 from kestrel.risk.engine import RiskEngine, session_tz_for
 from kestrel.strategies.base import (
+    STRATEGIES,
     BarContext,
     Fill,
     PositionView,
@@ -726,6 +727,9 @@ class LiveRunner:
                     self._cycle(cyc, crash_at)
                 except AdapterError as exc:
                     self._on_adapter_error(cyc, exc)
+                    if cyc.step >= 5 or cyc.orders or cyc.fills:
+                        # Orders may have filled (step 5, or step 2's halt flatten).
+                        self._reread_after_error(cyc)
                     self._persist(cyc, None)
                     self._summarise(cyc)
                 except DataError as exc:
@@ -1320,6 +1324,24 @@ class LiveRunner:
         cyc.status = "adapter_error"
         self._count_adapter_error(cyc, str(exc))
 
+    def _reread_after_error(self, cyc: _Cycle) -> None:
+        """After an adapter error once trading began, persist the post-trade book (spec 13).
+
+        Orders may have filled before the error, so the step-1 snapshot next to their fills would
+        be a mixed state (and a false drift on the next cycle). If this re-read fails too, the
+        snapshot is kept and marked stale; the next cycle's reconcile trusts the broker.
+        """
+        try:
+            self._reread(cyc)
+        except AdapterError as exc:
+            log.error("snapshot_stale", error=str(exc))
+            cyc.event(
+                "snapshot_stale",
+                error=str(exc),
+                note="the broker could not be re-read after trading; step-1 snapshot kept",
+            )
+            cyc.summary["snapshot_stale"] = True
+
     # ------------------------------------------------------------------ steps 6 and 7
 
     def _persist(self, cyc: _Cycle, crash_at: CrashPoint | None) -> None:
@@ -1424,7 +1446,8 @@ class LiveRunner:
         The mock broker fills at the close of the last closed bar of ``frames`` (close times from
         the market calendar, :class:`~kestrel.live.feed.CalendarPriceFeed`); the loop reads the
         same frames through ``DataService`` (an in-memory source and a temporary cache); the
-        state store, heartbeat and reports live in a temporary folder; alerts go to the console.
+        state store, heartbeat, reports and model files (a strategy's ``model_dir`` parameter is
+        set to ``<folder>/models``) live in a temporary folder; alerts go to the console.
         The adapter kind and notifier of ``cfg`` are ignored.
 
         Args:
@@ -1501,9 +1524,14 @@ class LiveRunner:
             )
             store = StateStore.open(root / "state" / "kestrel.db", config_key="rehearse")
             stack.callback(store.close)
+            params = dict(cfg.strategy.params)
+            strategy_cls = STRATEGIES.get(cfg.strategy.name)
+            if strategy_cls is not None and "model_dir" in strategy_cls.Params.model_fields:
+                # Model files (xs_rank's boosters) stay in the rehearsal's folder too.
+                params["model_dir"] = (root / "models").as_posix()
             strategy = build_strategy(
                 cfg.strategy.name,
-                cfg.strategy.params,
+                params,
                 timeframe=cfg.timeframe,
                 universe=cfg.universe,
             )

@@ -31,7 +31,7 @@ import sys
 import time
 from collections.abc import Callable, Iterator, Mapping, MutableMapping
 from datetime import date, datetime
-from pathlib import Path
+from pathlib import Path, PurePath
 from typing import IO, Any, TextIO
 
 import structlog
@@ -184,7 +184,10 @@ def _redact_value(value: Any, *, safe: bool, depth: int) -> Any:
         return _scan(bytes(value).decode("utf-8", errors="replace"), allow_long_runs=safe)
     if isinstance(value, datetime | date):
         return value.isoformat()
-    # Anything else (Path, Decimal, exceptions, objects) is rendered and scanned here, so a
+    if isinstance(value, PurePath):
+        # Forward slashes on every platform, so a log line reads the same on Windows (D33).
+        return _scan(value.as_posix(), allow_long_runs=safe)
+    # Anything else (Decimal, exceptions, objects) is rendered and scanned here, so a
     # renderer's repr() fallback can never print an unscanned secret.
     return _scan(str(value), allow_long_runs=safe)
 

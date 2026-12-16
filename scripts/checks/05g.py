@@ -99,6 +99,15 @@ DEFECTS: dict[str, list[str]] = {
         f"{UT}test_state.py::test_d22_money_round_trips_as_decimal_text",
     ],
     "D29": [f"{UT}test_runner_parts.py::test_d29_live_store_config_row_is_portable"],
+    # Found by 05g, fixed by the orchestrator after the merge.
+    "D30": [
+        f"{UT}test_d30_snapshot.py::test_d30_adapter_error_after_a_fill_persists_post_trade_positions",
+        f"{UT}test_d30_snapshot.py::test_d30_failed_reread_after_an_adapter_error_marks_the_snapshot_stale",
+        f"{UT}test_d30_snapshot.py::test_d30_failed_reread_after_a_halt_flatten_persists_post_trade_positions",
+    ],
+    "D31": [
+        f"{IT}test_d31_rehearse_models.py::test_d31_rehearse_keeps_xs_rank_models_in_its_own_folder"
+    ],
 }
 REAL_ADAPTERS = {"CcxtAdapter", "AlpacaAdapter", "build_adapter", "PtbTransport", "BitkubAdapter"}
 
