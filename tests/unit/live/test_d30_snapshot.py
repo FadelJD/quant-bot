@@ -21,6 +21,7 @@ from typing import Any
 import pytest
 
 from kestrel.execution.protocol import OrderRequest
+from kestrel.live.kill_switch import request_halt
 from kestrel.strategies.base import BarContext
 from tests.unit.live.live_rig import RUN_ID, Rig
 
@@ -117,3 +118,26 @@ def test_d30_failed_reread_after_an_adapter_error_marks_the_snapshot_stale(rig: 
     rig.cycle()
     assert rig.runner.book == rig.broker()
     assert rig.problems() == []
+
+
+def test_d30_failed_reread_after_a_halt_flatten_persists_post_trade_positions(rig: Rig) -> None:
+    # Step 2's halt flatten has the same hazard: the flatten sells, then the re-read that should
+    # make the snapshot post-trade raises. The stored book must not be the step-1 one.
+    want(rig, SOLD)
+    rig.cycle()
+    assert set(rig.broker()) == {SOLD}
+    with rig.side_store() as other:
+        assert request_halt(other, "manual stop", rig.clock.now())
+    fail_balance_reads_after_the_sell(rig, 1)
+    summary = rig.cycle()[0]
+    assert rig.events("adapter_error")[-1]["step"] == 2
+    assert rig.broker() == {}  # the flatten's sell filled at the broker
+    assert not summary.get("snapshot_stale")
+    snap = rig.runner.store.last_snapshot(RUN_ID)
+    assert snap is not None and snap.bar_ts.isoformat() == summary["bar_ts"]
+    assert {s: q for s, q in snap.positions.items() if q > 0} == {}
+    assert snap.cash == rig.mock.get_balance().cash
+    assert rig.problems() == []
+    # Still halted, and the next cycle finds no drift.
+    assert rig.cycle()[0]["status"] == "halted"
+    assert "reconcile_drift" not in rig.event_types()
