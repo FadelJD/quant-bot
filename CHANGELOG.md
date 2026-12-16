@@ -115,6 +115,12 @@ or run it from a clone with `uv sync`.
 - **Optional providers.** The OpenAI and NewsAPI request shapes and NewsAPI's free-tier terms
   were not verifiable offline. kestrel ships no AI price table, so the spend estimate needs
   yours (`integrations.llm.price_table`).
+- **Cost basis after a crash on a CCXT venue.** Spot venues report no average cost, so the live
+  book keeps its own from kestrel's fills. If the process dies after placing orders but before
+  saving that cycle, the cycle's fills are never stored (the broker's positions are adopted at
+  restart, by design), so a symbol first bought in that cycle shows an unknown cost (0) until it
+  is sold out, and a top-up in that cycle leaves the stored average slightly off. Quantities,
+  cash and equity are unaffected. Alpaca reports its own cost basis and is not affected.
 - **Deflated Sharpe.** The implementation matches the method of Bailey and Lopez de Prado (2014)
   but has not been compared with the paper's own worked example, which was not reachable
   offline.
