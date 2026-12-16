@@ -4,15 +4,15 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-15 (05-setup merged as PR #19; lanes 05a to 05h running)
+Last updated: 2026-12-16 (wave 5 merged; CI gates on; D30 to D33 fix PRs #28 to #30 merging; plan 06 lane running)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 5 |
-| Plan | 05a to 05h test lanes in parallel (05-setup merged) |
-| Branch | `feat/05a_tests_data_config`, `feat/05b_tests_features_strategies`, `feat/05c_tests_backtest`, `feat/05d_tests_risk`, `feat/05e_tests_validation`, `feat/05f_tests_execution_notify`, `feat/05g_tests_live`, `feat/05h_tests_cli_e2e` |
+| Wave | 5 gate closing, 6 running |
+| Plan | D30/D31 (PR #28), D33 (PR #29), D32 (`fix/d32_feature_append`, PR #30 next); 06 lane on `feat/06_release` |
+| Branch | `fix/d30_d31_live_runner`, `fix/d33_windows_portability`, `fix/d32_feature_append`, `feat/06_release` |
 | Next command | See "Resume steps" below. |
 
 ## Branch map
@@ -50,8 +50,9 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 4 | 04a CLI | `feat/04a_cli_wiring` | #14 | merged; checks/04a green on develop |
 | 4 | 04b packaging | `feat/04b_packaging_ci` | #15 | merged; checks/04b green on develop |
 | 4 | 04c docs | `feat/04c_docs` | #16 | merged; checks/04c green on develop |
-| 5 | 05 tests | 05-setup `feat/05_setup` (#19, merged); lanes `feat/05a` to `feat/05h` | #19 | 05-setup merged; eight lanes running |
-| 6 | 06 release-ready | `feat/06_release_ready` | - | not started |
+| 5 | 05 tests | 05-setup and `feat/05a` to `feat/05h` | #19 to #27 | all merged; 2 615 tests, 99.1% coverage, 100% on backtest/risk/validation; CI gates switched on |
+| 5 | fixes | `fix/d30_d31_live_runner`, `fix/d33_windows_portability`, `fix/d32_feature_append` | #28, #29, #30 | gated; merging after CI (D33 first: Windows legs) |
+| 6 | 06 release-ready | `feat/06_release` | - | lane running (CHANGELOG, audits, OWNER_TODO final form, checks/06) |
 
 ## Parked
 
@@ -72,14 +73,17 @@ Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (secrets sc
 `set -o pipefail`. Set `KESTREL_SCRATCH` to a scratch folder. Requests:
 `docs/orchestration/requests.md`.
 
-1. Wave 5 per `docs/orchestration/wave5_lane_notes.md`: 05-setup alone first (shared fixtures,
-   pytest and coverage config, coverage-exclusion reasons), then lanes 05a to 05h in parallel.
-   A lane whose branch lacks a complete `docs/handoff/05<x>.md` is relaunched from its branch.
-2. Merge test PRs one at a time; review every `fix(src):` commit on its own before merging.
-3. After wave 5: turn on pytest (85%), the 100% gate on backtest/risk/validation and the benchmark
-   job in `ci.yml`; run the full definition of done (docs/BRIEF.md) on develop.
-4. Plan 06: release-ready (no tag, no release, no publish), the final PR from develop into main
-   left open, then a fresh subagent re-checks everything from a clone of develop.
+1. Merge PR #29 (D33) when CI is green (`ci_wait.sh 29` exit 0), then `merge_gate.sh post 05a`.
+2. Merge develop into `fix/d30_d31_live_runner` and `fix/d32_feature_append`, push; open PR #30
+   for D32; merge #28 then #30 when CI is green; post gates 05g and 05b.
+3. Apply the defect register Status column (every D01 to D33 closed with its named test or
+   check); BUILD_LOG lines for D30 to D33; re-run every `scripts/checks/*.py` on develop
+   (background timeout 2 h: the set takes about 40 minutes).
+4. Plan 06 lane (`feat/06_release`): review, gate (`merge_gate.sh pre 06 feat/06_release`),
+   PR, merge. No tag, no release, no publish.
+5. Full definition of done on develop (docs/BRIEF.md), develop CI dispatch green, then the final
+   PR from develop into main, left open and the only open PR; fresh-clone verification subagent;
+   STATUS pushed; closing message.
 
 ## Denied actions
 
@@ -88,23 +92,13 @@ None so far.
 ## Gate schedule
 
 `docs/CONTRACTS.md` section "Staged gates". On since plan 01: locked install, secrets scan, format,
-ruff check, mypy --strict, lint-imports, import check, smoke (CI, both OSes). Pending: pytest and
-coverage (05), benchmark (05), Docker build (04b).
+ruff check, mypy --strict, lint-imports, import check, smoke (CI, both OSes). Docker build on since 04b.
+On since the wave 5 gate (2026-12-16): pytest with 85% coverage and `-n auto`, the 100% step on
+backtest/risk/validation, the benchmark job. No step on the test path is non-blocking.
 
 ## Defect register status
 
-Closed, each with the check that fails if it returns (see the handoff notes):
-- 01: D08, D14, D15 (lock and baseline half), D16, D27.
-- 02a: D20, D23. 02c: D03, D05 (engine half), D18, D19. 02d: D02, D07. 02e: D11, D22 (adapter
-  half). 02f: D12 (notifier half).
-
-- 03a: D05 (validation half), D24 (validation half). 03b: D06, D12 (wiring half), D13, D17, D21,
-  D22 (runner half). 03c: D01, D24 (report half), D09 (library half).
-
-- 04a: D04, D09 (CLI half), D10, D25, D26, D06 (CLI half).
-
-- 04b: D15 (Docker half; CI's docker job builds the image).
-
-- Orchestrator: D28 (PR #17), D29 (PR #18).
-
-All D01 to D29 are fixed and proved by check scripts. Wave 5 writes each one's named test (mapping in `docs/orchestration/wave5_lane_notes.md`). Every closed defect still needs its named test in wave 5. Wave 5 turns each closing check into a named test.
+D01 to D29 each have a named test (wave 5) or a gate/check (D14, D15, D16, D27); mapping in
+master index section 8 (Status column added at the wave 5 gate). D30 and D31 (found by 05g) and
+D32 (found by 05b): fixed with named tests in PRs #28 and #30. D33 (six Windows-only failures
+hidden while the coverage step was non-blocking): fixed in PR #29.
