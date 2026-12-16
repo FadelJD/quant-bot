@@ -12,7 +12,7 @@ import logging
 import sys
 from collections.abc import Iterator
 from datetime import UTC, date, datetime, timedelta, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any
 
 import pytest
@@ -491,3 +491,11 @@ def test_log_unhandled_writes_one_redacted_critical_line(log_dir: Path) -> None:
     assert "Traceback" in event["exception"]
     text = json.dumps(event)
     assert FAKE["assigned"] not in text and FAKE["openai"] not in text
+
+
+def test_d33_log_lines_write_paths_with_slashes_on_every_platform() -> None:
+    # Log lines are the same on Windows and Linux; a secret inside a path is still masked.
+    win = PureWindowsPath("logs") / ("x?token=" + FAKE["assigned"])
+    out = redact_processor(None, "info", {"event": "e", "win": win, "posix": Path("logs") / "x"})
+    assert out["win"] == "logs/x?token=" + MASK
+    assert out["posix"] == "logs/x"
