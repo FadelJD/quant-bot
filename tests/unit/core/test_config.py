@@ -305,9 +305,10 @@ def _as_on_windows(cfg: RunConfig) -> RunConfig:
 def test_d29_same_config_same_run_id_and_dump_with_windows_paths() -> None:
     cfg = make_run_config(backtest={"start": "2022-01-01", "end": "2022-03-31"})
     win = _as_on_windows(cfg)
-    # The trap D29 fell into: the platform's own JSON dump differs on Windows.
+    # The trap D29 fell into: the platform's own JSON dump writes Windows paths with
+    # backslashes, so it differs from the portable form (on Linux it also differs from cfg's).
     assert win.model_dump(mode="json")["data"]["cache_dir"] == "data\\cache"
-    assert win.model_dump(mode="json") != cfg.model_dump(mode="json")
+    assert win.model_dump(mode="json") != win.portable_dump()
     # Every config dump that leaves the process is platform-neutral.
     assert win.portable_dump() == cfg.portable_dump()
     assert win.portable_dump()["data"]["cache_dir"] == "data/cache"
@@ -315,11 +316,12 @@ def test_d29_same_config_same_run_id_and_dump_with_windows_paths() -> None:
     assert win.canonical_json() == cfg.canonical_json()
     assert win.fingerprint() == cfg.fingerprint()
     assert run_id_for(win, "sma_cross") == run_id_for(cfg, "sma_cross")
-    # On POSIX the portable dump is byte-identical to the old one, so no run id moved.
-    assert cfg.portable_dump() == cfg.model_dump(mode="json")
-    digest = hashlib.sha256(
-        json.dumps(cfg.model_dump(mode="json"), sort_keys=True).encode()
-    ).hexdigest()[:8]
+    # On POSIX the portable dump is byte-identical to the old native one, so no run id moved.
+    # (A POSIX-only claim: on Windows the native dump is the backslash form D29 replaced.)
+    if sys.platform != "win32":
+        assert cfg.portable_dump() == cfg.model_dump(mode="json")
+    portable = json.dumps(cfg.portable_dump(), sort_keys=True).encode()
+    digest = hashlib.sha256(portable).hexdigest()[:8]
     assert run_id_for(cfg, "sma_cross").endswith(f"-{digest}")
     # The backtest result carries the same config section on both platforms.
     frames = synthetic_frames(
