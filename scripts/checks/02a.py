@@ -1106,10 +1106,11 @@ def check_fetch_fixtures_layout() -> str:
     ensure(printed.getvalue().count(" bars ") == 15, "fetch_fixtures did not report 15 series")
 
     def layout(root: Path) -> list[str]:
+        # Only what fetch_fixtures writes: wave 5 keeps golden files under tests/fixtures/golden/.
         return sorted(
             p.relative_to(root).as_posix()
             for p in root.rglob("*")
-            if p.suffix in (".parquet", ".json")
+            if p.suffix in (".parquet", ".json") and p.relative_to(root).parts[0] != "golden"
         )
 
     ensure(layout(out) == layout(FIXTURES), f"layout differs: {layout(out)[:3]}")

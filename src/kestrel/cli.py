@@ -399,7 +399,7 @@ def config_show(
 
     cfg = wiring.resolve_config(config, strategy=strategy)
     if json_out:
-        _emit_json({"fingerprint": cfg.fingerprint(), "config": cfg.model_dump(mode="json")})
+        _emit_json({"fingerprint": cfg.fingerprint(), "config": cfg.portable_dump()})
         return
     _show_config(cfg, False)
 

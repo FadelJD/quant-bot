@@ -323,8 +323,11 @@ class RunConfig(_Strict):
         return annualisation_factor(self.market, self.timeframe)
 
     def to_yaml(self) -> str:
-        """Serialise with every default filled in, for ``kestrel`` to print before a run."""
-        data = self.model_dump(mode="json")
+        """Serialise with every default filled in, for ``kestrel`` to print before a run.
+
+        Paths are written with forward slashes on every platform (:meth:`portable_dump`, D33).
+        """
+        data = self.portable_dump()
         return yaml.safe_dump(data, sort_keys=False, default_flow_style=False)
 
     def portable_dump(self) -> dict[str, Any]:
