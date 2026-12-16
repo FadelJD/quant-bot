@@ -67,9 +67,9 @@ table.
 | Lock file current (`deps` job) | `uv lock --check` | plan 04b |
 | Docker build (`docker` job, Ubuntu) | `docker build --check`, `docker build`; uid 1000, health check, no `.env` or state in the image; `kestrel doctor --offline` and `kestrel run --rehearse 1d` with `--network none`; `xs_rank` in the image; health check script; `docker compose config` | plan 04b |
 | Deploy files (`deploy`, `deploy-windows` jobs) | `systemd-analyze verify` with nothing reported; both `.ps1` files parse (Windows PowerShell 5.1) with no PSScriptAnalyzer error | plan 04b |
-| Tests and coverage | `pytest -m "unit or integration" --cov --cov-fail-under=85 -n auto` | plan 05 (present, `continue-on-error` until then) |
-| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 (present, `continue-on-error` until then) |
-| Benchmark | `pytest -m benchmark --benchmark-only` (Ubuntu) | plan 05 (present, `continue-on-error`) |
+| Tests and coverage | `pytest -m "unit or integration" --cov --cov-fail-under=85 -n auto` | plan 05 (wave 5 gate) |
+| 100% coverage on `backtest/`, `risk/`, `validation/` | `coverage report --include=... --fail-under=100` | plan 05 (wave 5 gate) |
+| Benchmark | `pytest -m benchmark --benchmark-only` (Ubuntu) | plan 05 (wave 5 gate) |
 | Vulnerability audit (`deps` job) | `uv audit --frozen` | never blocking: information only (advisories change daily) |
 | Task Scheduler XML registers (`deploy-windows`) | `Register-ScheduledTask -Xml` on the runner | never blocking: information only (runner policy) |
 
@@ -650,6 +650,17 @@ per symbol → scale gross → no-trade band (`risk.rebalance_band`, 0.02) → d
 rounding → minimum notional → `max_orders_per_bar`. `LimitReport.rows` / `explain()` give, per
 symbol, raw target, sized weight, final weight and the rule that changed it. A resume re-arms
 limits that are still breached.
+
+Added by 05d (wave 5):
+- A sell below the minimum notional is dropped and its holding reported as dust. When dropping it
+  would leave the gross above `max_gross_exposure`, the buys of that bar are scaled down pro rata
+  so the gross limit still holds.
+- `load_state` refuses a malformed state whole: any missing, mistyped or non-finite field, an
+  unknown breach kind or a wrong `schema_version` raises `ValueError`, and the engine is left as
+  it was (no partial load).
+- A non-finite equity raises `kestrel.errors.DataError`: `initial_equity` in the constructor, and
+  `equity` in `on_equity` and `record_equity` (the state is left untouched). In the live
+  runner a NaN broker equity therefore stops the run at start.
 
 ### Market adapter (`kestrel.execution.protocol`)
 

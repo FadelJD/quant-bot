@@ -44,3 +44,8 @@ Decisions and actions that are the owner's to make. The agent continued with the
 - [ ] After you merge the release PR, consider making `main` the default branch (the agent does not change repository settings).
 - [ ] Telegram: create the bot with BotFather and confirm the replies render on your phone.
 - [ ] Every row marked "owner check" in `docs/thailand.md`, and the regulatory note there before any use with real money.
+
+## Owner checks from wave 5 (2026-12-16)
+
+- [ ] Contract tests against your paper accounts (never run by the agent: no keys). With paper keys in the environment or `.env`: `KESTREL_INTEGRATION=1 uv run pytest -m contract`. They place and cancel a small paper order; read `tests/README.md` first.
+- Windows lock subprocess and SIGTERM tests (05g) are not an owner item: they run on CI's two Windows legs and pass there.

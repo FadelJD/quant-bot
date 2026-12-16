@@ -487,10 +487,19 @@ def check_ci() -> str:
         step = steps.get(name)
         if step is None or needle not in step["run"] or step.get("continue-on-error"):
             raise CheckError(f"enforced step '{name}' missing, changed or not blocking")
-    if steps.get("Tests with coverage", {}).get("continue-on-error") is not True:
-        raise CheckError("pytest step must be present and non-blocking until plan 05")
-    if wf["jobs"]["benchmark"].get("continue-on-error") is not True:
-        raise CheckError("benchmark job must be present and non-blocking until plan 05")
+    # Switched on by plan 05 (wave 5 gate); a gate once on stays on.
+    for name, needle in (
+        ("Tests with coverage", "--cov-fail-under=85"),
+        ("Coverage 100% on backtest, risk, validation", "--fail-under=100"),
+    ):
+        step = steps.get(name)
+        if step is None or needle not in step["run"] or step.get("continue-on-error"):
+            raise CheckError(f"step '{name}' missing, changed or not blocking (plan 05)")
+    bench = wf["jobs"].get("benchmark")
+    if bench is None or bench.get("continue-on-error"):
+        raise CheckError("benchmark job must be present and blocking (switched on by plan 05)")
+    if not any("--benchmark-only" in s.get("run", "") for s in bench["steps"]):
+        raise CheckError("benchmark job must run pytest -m benchmark --benchmark-only")
     if "docker" not in wf["jobs"] or wf["jobs"]["docker"].get("continue-on-error"):
         raise CheckError("docker job must be present and blocking (switched on by plan 04b)")
     uses = [s.get("uses", "") for s in test["steps"]]

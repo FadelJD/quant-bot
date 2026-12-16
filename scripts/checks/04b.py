@@ -825,10 +825,10 @@ def check_ci() -> str:
     expect(not found, f"ci.yml publishes or pushes: {found}")
     want_jobs = {"test", "core", "wheel", "deps", "benchmark", "docker", "deploy", "deploy-windows"}
     expect(want_jobs <= set(jobs), f"missing jobs: {sorted(want_jobs - set(jobs))}")
-    blocking = {"test", "core", "wheel", "deps", "docker", "deploy", "deploy-windows"}
+    # Every job blocks; plan 05 switched the benchmark on (a gate once on stays on).
+    blocking = {"test", "core", "wheel", "deps", "benchmark", "docker", "deploy", "deploy-windows"}
     for name in blocking:
         expect(not jobs[name].get("continue-on-error"), f"job {name} must be blocking")
-    expect(jobs["benchmark"].get("continue-on-error") is True, "benchmark non-blocking until 05")
     matrix = jobs["test"]["strategy"]["matrix"]
     expect(
         sorted(matrix["os"]) == ["ubuntu-latest", "windows-latest"]
@@ -857,9 +857,8 @@ def check_ci() -> str:
         assert step is not None
         expect(not step.get("continue-on-error"), f"test step {name!r} must be blocking")
     for name in ("Tests with coverage", "Coverage 100% on backtest, risk, validation"):
-        expect(
-            test.get(name, {}).get("continue-on-error") is True, f"{name!r} non-blocking until 05"
-        )
+        expect(name in test, f"test step {name!r} missing")
+        expect(not test[name].get("continue-on-error"), f"{name!r} must be blocking (plan 05)")
     core = steps("core")
     expect(core["Install (locked, no extras)"]["run"].strip() == "uv sync --frozen", "core install")
     expect("scripts/smoke.py" in core["Smoke gate"]["run"], "core job runs the smoke gate")
@@ -901,8 +900,9 @@ def check_ci() -> str:
                 expect(step["with"].get("enable-cache") is True, f"{name}: uv cache off")
     return (
         f"{len(jobs)} jobs; PR and manual triggers, cancel-in-progress, read-only; test matrix 2x2 "
-        "with xs_rank on every leg; core, wheel (pipx), lock, docker, deploy files blocking; "
-        "pytest, coverage, benchmark, audit non-blocking; nothing published"
+        "with xs_rank on every leg; core, wheel (pipx), lock, docker, deploy files, pytest with "
+        "coverage, the 100% step and the benchmark blocking; only the audit is informational; "
+        "nothing published"
     )
 
 

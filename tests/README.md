@@ -97,7 +97,7 @@ for the risk property test).
 
 | Fixture | Gives |
 | --- | --- |
-| `make_synthetic_ohlcv` | `make_synthetic_ohlcv(seed=7, drift=0.1, vol=0.4, n=250, **kw)`: a seeded random walk, a canonical frame (UTC `ts` index of bar open times, OHLCV and meta columns); `kw`: `start`, `timeframe`, `symbol`, `market`, `start_price`, `regime_length`, `volume` |
+| `make_synthetic_ohlcv` | `make_synthetic_ohlcv(seed=7, drift=0.1, vol=0.4, n=250, **kw)`: a seeded random walk, a canonical frame (UTC `ts` index of bar open times, OHLCV and meta columns); `kw`: `start` (aware datetime, date or ISO string, as `to_utc` takes), `timeframe`, `symbol`, `market`, `start_price`, `regime_length`, `volume` |
 | `make_synthetic_frames` | `make_synthetic_frames(symbols=SYN1..SYN5/USDT, *, seed=7, n=250, ...)`: one frame per symbol, seeds `seed`, `seed + 1`, ... |
 | `load_fixture_frames` | `load_fixture_frames(market="crypto", symbols=None, *, start=None, end=None)`: the committed daily fixtures (5 crypto pairs every UTC day, 10 stocks on NYSE sessions, 2024-01-01 to 2025-12-31), a fresh copy each call |
 | `fixture_market_meta` | `{symbol: MarketMeta}` from `tests/fixtures/market_meta.json` |
