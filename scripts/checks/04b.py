@@ -900,8 +900,9 @@ def check_ci() -> str:
                 expect(step["with"].get("enable-cache") is True, f"{name}: uv cache off")
     return (
         f"{len(jobs)} jobs; PR and manual triggers, cancel-in-progress, read-only; test matrix 2x2 "
-        "with xs_rank on every leg; core, wheel (pipx), lock, docker, deploy files blocking; "
-        "pytest, coverage, benchmark, audit non-blocking; nothing published"
+        "with xs_rank on every leg; core, wheel (pipx), lock, docker, deploy files, pytest with "
+        "coverage, the 100% step and the benchmark blocking; only the audit is informational; "
+        "nothing published"
     )
 
 
