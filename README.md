@@ -249,9 +249,18 @@ live endpoint, privately as [SECURITY.md](SECURITY.md) describes, not in a publi
 
 ## Roadmap
 
-Candidates for a second version, none promised: shorting behind a flag; point-in-time universes
-to remove survivorship bias; a Bitkub adapter for THB pairs (a stub exists); OKX, if its demo mode
-ever gets a separate host; more brokers behind the same adapter protocol.
+Candidates for a second version, none promised:
+
+- **Shorting**, behind a flag; 0.1.0 is long and flat only.
+- **Point-in-time universes**, to remove the survivorship bias of today's dated lists.
+- **More adapters** behind the same protocol: other brokers, and OKX if its demo mode ever gets
+  a separate host.
+- **Bitkub**, for THB pairs; 0.1.0 has a placeholder that refuses to start.
+- **Combinatorial purged cross-validation**, many train and test paths instead of one sequence
+  of folds.
+- **Correlation-aware sizing**, so two positions that move together count as one bet.
+
+What 0.1.0 does and does not do is in [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 

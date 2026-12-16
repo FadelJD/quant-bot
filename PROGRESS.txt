@@ -1,2 +1,6 @@
-Superseded. The live status of this project is in STATUS.md (resume point, wave, plan, parked items).
-Rules: docs/BRIEF.md. Pre-flight facts: docs/PREFLIGHT.md. Decisions: DECISIONS.md. Plans: plans/.
+Superseded. This file no longer tracks progress.
+
+- Live status (resume point, wave, plan, parked items): STATUS.md
+- What was built, one dated line per milestone: docs/BUILD_LOG.md
+- What 0.1.0 contains and its known limitations: CHANGELOG.md
+- What only the owner can do, starting with a paper run: docs/OWNER_TODO.md
