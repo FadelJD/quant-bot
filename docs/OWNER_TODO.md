@@ -8,8 +8,9 @@ kestrel 0.1.0 is release-ready: built, install-tested and documented, but never 
 real paper account. These six steps, in this order, start your first paper run. The agent did
 none of them: each needs your account, your keys or your machine. The commands use
 `configs/paper_crypto.yaml` (hourly crypto through a CCXT testnet); for daily US equities through
-Alpaca use `configs/paper_equities.yaml` instead. Add `--strategy <name>` to steps 4 to 6 to run a
-strategy other than the config's default, and use the same strategy in all three.
+Alpaca use `configs/paper_equities.yaml` instead. To run a strategy other than the config's default, add
+`--strategy <name>` to `kestrel run --rehearse` (step 4), `kestrel validate` (step 5) and
+`kestrel run` (step 6), the same strategy each time; `kestrel data fetch` takes no strategy.
 
 1. [ ] **Create the paper account or the testnet key.** Either an Alpaca paper account (one key
    pair covers US equities and crypto), or an API key on the Binance spot testnet or the Bybit
@@ -120,3 +121,7 @@ by telling the agent, or by editing the files named.
 
 - [ ] Contract tests against your paper accounts (never run by the agent: no keys). With paper keys in the environment or `.env`: `KESTREL_INTEGRATION=1 uv run pytest -m contract`. They place and cancel a small paper order; read `tests/README.md` first.
 - Windows lock subprocess and SIGTERM tests (05g) are not an owner item: they run on CI's two Windows legs and pass there.
+
+## Owner checks from the final verification (2026-12-16)
+
+- [ ] Protect `develop` and `main` in the repository settings (Settings, Branches or Rulesets): require a pull request and the CI checks (the four `test` jobs, `benchmark`, `docker build`) before merging. Today CI runs on pull requests and on manual dispatch only, and nothing stops a direct push; the agent may not change repository settings. During the build, documentation and check-script commits went straight to `develop` and were covered by a manual CI run on `develop` and by the final pull request's run.

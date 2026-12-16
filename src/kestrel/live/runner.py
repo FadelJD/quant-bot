@@ -256,6 +256,11 @@ class LiveRunner:
         self.heartbeat_path = cfg.live.heartbeat_file
         self.meta: dict[str, MarketMeta] = {}
         self._book: dict[str, Decimal] = {}
+        # Weighted-average entry price per held symbol from kestrel's own fills, used when the
+        # venue reports no cost basis (spot venues through CCXT report 0; D11), and the quantity
+        # it covers.
+        self._costs: dict[str, Decimal] = {}
+        self._cost_qty: dict[str, Decimal] = {}
         self._cash: Decimal | None = None
         self._marks: dict[str, Decimal] = {}
         self._windows: dict[str, pd.DataFrame] = {}
@@ -423,6 +428,8 @@ class LiveRunner:
         snap = self.store.last_snapshot(self.run_id)
         if snap is not None:
             self._book = {s: q for s, q in snap.positions.items() if q > 0}
+            self._cost_qty = dict(self._book)
+            self._costs = {s: c for s, c in snap.avg_costs.items() if c > 0 and s in self._book}
             self._cash = snap.cash
             for s in snap.positions:
                 price = snap.price(s)
@@ -838,13 +845,50 @@ class LiveRunner:
         cyc.equity, cyc.cash = rec.equity, rec.cash
 
     def _adopt(self, rec: ReconcileResult) -> None:
-        """Trust the broker: its book becomes the local book."""
+        """Trust the broker: its book becomes the local book.
+
+        A venue's own average cost wins; where it reports none (0), the average entry price
+        kestrel kept from its own fills fills the gap in ``rec`` before it is stored (D11).
+        """
         self._book = {s: q for s, q in rec.positions.items() if q > 0}
+        for s in self._book:
+            broker_cost = rec.avg_costs.get(s, Decimal(0))
+            if broker_cost > 0:
+                self._costs[s] = broker_cost
+            elif s in self._costs:
+                rec.avg_costs[s] = self._costs[s]
+        self._cost_qty = dict(self._book)
+        self._costs = {s: c for s, c in self._costs.items() if s in self._book}
         self._cash = rec.cash
         for s in rec.positions:
             price = rec.price(s)
             if price is not None:
                 self._marks[s] = price
+
+    def _track_cost(self, fill: Mapping[str, Any]) -> None:
+        """Update the average entry price with one of kestrel's fills (the backtester's rule).
+
+        A buy moves the average to the quantity-weighted mean; a sell leaves it, and selling out
+        forgets it. A holding whose cost was never known (bought before kestrel) stays unknown.
+        """
+        symbol = str(fill["symbol"])
+        qty, price = to_decimal(fill["qty"]), to_decimal(fill["price"])
+        held = self._cost_qty.get(symbol, Decimal(0))
+        if fill["side"] == "buy":
+            if held > 0 and symbol not in self._costs:
+                self._cost_qty[symbol] = held + qty
+                return
+            total = held + qty  # a fill row always has a positive quantity
+            old = self._costs.get(symbol, Decimal(0))
+            self._costs[symbol] = (held * old + qty * price) / total
+            self._cost_qty[symbol] = total
+            return
+        left = held - qty
+        if left > 0:
+            self._cost_qty[symbol] = left
+        else:
+            self._cost_qty.pop(symbol, None)
+            self._costs.pop(symbol, None)
 
     def _resolve_orders(self, cyc: _Cycle, broker_open: list[Order]) -> None:
         """Resolve the stored open orders and cancel kestrel orders the store does not know.
@@ -890,6 +934,7 @@ class LiveRunner:
             )
             if fill is not None:
                 cyc.fills.append(fill)
+                self._track_cost(fill)
         for o in broker_open:
             if (
                 o.order_id in matched
@@ -1261,6 +1306,7 @@ class LiveRunner:
                 fill = fill_row(final, client_order_id=cid, reason=intent.reason, bar_ts=cyc.bar_ts)
                 if fill is not None:
                     cyc.fills.append(fill)
+                    self._track_cost(fill)
                     self.strategy.on_fill(
                         Fill(
                             ensure_utc(final.updated_at),
