@@ -102,3 +102,15 @@ def test_d11_a_venue_that_reports_a_cost_basis_wins(rig: Rig) -> None:
     rig.cycle()
     (broker,) = [p for p in rig.mock.get_positions() if p.symbol == SYM]
     assert broker.avg_cost > 0 and stored_cost(rig) == broker.avg_cost
+
+
+def test_d11_a_holding_bought_before_kestrel_keeps_an_unknown_cost(rig: Rig) -> None:
+    # The broker already holds SYM at a cost kestrel never saw: kestrel stores 0 (unknown) rather
+    # than an average that pretends the old units were free, also after it buys more.
+    rig.mock.set_position(SYM, Decimal("1"), Decimal("50"))
+    venue_without_cost_basis(rig)
+    want(rig, 0.4)
+    rig.cycle()
+    assert buys(rig) and rig.broker()[SYM] > 1
+    assert stored_cost(rig) == 0
+    assert rig.problems() == []
