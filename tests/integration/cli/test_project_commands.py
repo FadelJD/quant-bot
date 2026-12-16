@@ -144,3 +144,17 @@ def test_strategy_schema_problems_go_to_stderr(
     result = ok("strategies", "schema", "sma_cross")
     assert one_document(result.stdout) == {"title": "sma_cross"}
     assert result.stderr.strip() == "warning: fast has no description"
+
+
+def test_d33_config_show_json_writes_paths_with_slashes(
+    kestrel_project: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The config printed next to the (portable) fingerprint is the same on Windows and Linux.
+    from tests.unit.core.test_config import _as_on_windows
+
+    real = wiring.resolve_config
+    native = jok("config", "show", "--config", QUICKSTART)
+    monkeypatch.setattr(wiring, "resolve_config", lambda *a, **k: _as_on_windows(real(*a, **k)))
+    shown = jok("config", "show", "--config", QUICKSTART)
+    assert shown == native
+    assert shown["config"]["data"]["cache_dir"] == "data/cache"
