@@ -221,6 +221,7 @@ Close it there and cite the id in the handoff note.
 | D29 | `run_id_for`, the backtest result's config and the live store's config row used `model_dump(mode="json")`, which writes Windows paths with backslashes: the same config gave a different run id on Windows (found by the README PowerShell CI step, 2026-12-15) | orchestrator fix (PR #18); named test in 05 |
 | D30 | An `AdapterError` in step 5 after a fill persisted the step-1 (pre-trade) positions snapshot with that fill, a mixed state the spec forbids; the next cycle reported a false `reconcile_drift` (found by 05g) | orchestrator fix after 05g merges, with a named test |
 | D31 | `kestrel run --rehearse --strategy xs_rank` wrote model files into the project's `artifacts/models` instead of the rehearsal's temporary folder (found by 05g) | orchestrator fix after 05g merges, with a named test |
+| D32 | `FeatureBuilder` never appended incrementally to a gap-filled frame (`allow_gaps`): the cached features lack the internal `filled` column, so every live window was rebuilt in full. Results were correct; only the speed-up was lost (found by 05b) | orchestrator fix (`fix/d32_feature_append`), test `test_d32_gap_filled_frames_are_appended_incrementally` |
 
 A defect is **closed** only when a named test or check would fail if it came back. Otherwise it is
 **deferred**, with the reason (brief).
