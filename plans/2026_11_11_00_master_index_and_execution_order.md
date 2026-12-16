@@ -188,41 +188,43 @@ Smoke gate: pass | fail (output tail)
 Each defect has one owning plan, or two where it spans a boundary and each closes its half.
 Close it there and cite the id in the handoff note.
 
-| Id | Defect | Plan |
-| --- | --- | --- |
-| D01 | `report.html` is 5.11 MB, over the 5 MB limit (full plotly.js embedded) | 03c |
-| D02 | `sma_cross` makes 3 617 trades on 5 symbols over 4 years: every bar re-trades weight drift | 02d |
-| D03 | Hit rate, average win/loss and profit factor are per sell fill, not per round trip | 02c |
-| D04 | `--strategy X` keeps the config's params for another strategy and fails with `ConfigError` | 04a |
-| D05 | `validate` takes 34 s for 5 symbols; engine does a label lookup per symbol per bar | 02c, 03a |
-| D06 | `state show`, `halt`, `resume` create an empty database as a side effect | 03b |
-| D07 | `RiskEngine.on_equity` start-of-day logic is wrong (`_sod_date` set before the `None` check; `_last_equity` via `hasattr`) | 02d |
-| D08 | `kestrel init` copies configs through a repo-relative path; breaks from a wheel | 01 |
-| D09 | `kestrel report --run-id` is a stub; curve and trades are not persisted per run | 03c |
-| D10 | `kestrel data check` builds a synthetic `DataService` instead of reading the real config | 04a |
-| D11 | `CcxtAdapter.get_quote` timezone handling is wrong; CCXT positions report zero average cost | 02e |
-| D12 | `PtbTransport` calls `asyncio.run` per message; the bot is never started by `run` | 02f, 03b |
-| D13 | A halt set from the CLI or Telegram only sets a flag; the loop never flattens on seeing it | 03b |
-| D14 | 34 mypy errors, 385 ruff findings, 46 unformatted files | 01 |
-| D15 | No `uv.lock`, no `.secrets.baseline` (CI secrets step would fail), no Dockerfile or compose | 01, 04b |
-| D16 | README points at a spec path that does not exist (the spec is now at `docs/SPEC.md`) | 01 |
-| D17 | `run` uses a bare loop; APScheduler wiring and weekly report are unreachable | 03b |
-| D18 | Backtest warm-up counts merged-calendar bars, not per-symbol history; late-listed symbols get NaN features silently | 02c |
-| D19 | Slippage uses the fill bar's own volume, a mild lookahead | 02c |
-| D20 | Equities gap detection is a weekend heuristic, not the exchange calendar | 02a |
-| D21 | `LiveRunner` fetches bars from the adapter, bypassing the cached, validated data layer | 03b |
-| D22 | `Decimal` at the execution boundary is partial; floats cross it in several places | 02e, 03b |
-| D23 | Cache rewrites the whole file on every append; `empty_ohlcv` ignores its arguments | 02a |
-| D24 | Reports are not byte-identical across runs (`generated_at` inside validation and HTML) | 03a, 03c |
-| D25 | Mock paper run in `cli.run` builds a price feed that refetches bars on every quote | 04a |
-| D26 | Log lines go to stdout, so `--json` output is not valid JSON (brief) | 04a |
-| D27 | CI fails at its first step because `setup-uv` caching needs a committed `uv.lock` (brief) | 01 |
-| D28 | `xs_rank` cannot be deep-copied (it stored the `lightgbm` module), so windowed re-runs fall back to `load_state`; the lookahead audit's recorder then keeps earlier runs' targets and reports a false lookahead (found by 04c, 2026-12-15) | orchestrator fix (PR #17); named test in 05 |
-| D29 | `run_id_for`, the backtest result's config and the live store's config row used `model_dump(mode="json")`, which writes Windows paths with backslashes: the same config gave a different run id on Windows (found by the README PowerShell CI step, 2026-12-15) | orchestrator fix (PR #18); named test in 05 |
-| D30 | An `AdapterError` in step 5 after a fill persisted the step-1 (pre-trade) positions snapshot with that fill, a mixed state the spec forbids; the next cycle reported a false `reconcile_drift` (found by 05g) | orchestrator fix after 05g merges, with a named test |
-| D31 | `kestrel run --rehearse --strategy xs_rank` wrote model files into the project's `artifacts/models` instead of the rehearsal's temporary folder (found by 05g) | orchestrator fix after 05g merges, with a named test |
-| D32 | `FeatureBuilder` never appended incrementally to a gap-filled frame (`allow_gaps`): the cached features lack the internal `filled` column, so every live window was rebuilt in full. Results were correct; only the speed-up was lost (found by 05b) | orchestrator fix (PR #30), test `test_d32_gap_filled_frames_are_appended_incrementally` |
-| D33 | Six tests failed on both Windows CI legs, hidden while the coverage step was non-blocking: `canonical_json`, `RunConfig.to_yaml`, log lines and `config show --json` wrote paths with backslashes on Windows (the D29 family), the lock tests signalled the venv launcher instead of the lock holder, and the D29 test helper could not be built on Windows (found when the wave 5 gate switched the step on) | orchestrator fix (PR #29), four `test_d33_*` tests |
+| Id | Defect | Plan | Status (the named test or check that fails if it comes back) |
+| --- | --- | --- | --- |
+| D01 | `report.html` is 5.11 MB, over the 5 MB limit (full plotly.js embedded) | 03c | closed: `tests/unit/reporting/test_html.py::test_d01_report_under_5mb_with_the_basic_plotly_bundle` |
+| D02 | `sma_cross` makes 3 617 trades on 5 symbols over 4 years: every bar re-trades weight drift | 02d | closed: `tests/unit/risk/test_no_trade_band.py::test_d02_drift_inside_the_band_is_not_retraded`, `::test_d02_constant_targets_on_drifting_prices_trade_rarely` (6.5x fewer trades at 0.02, owner check B08) |
+| D03 | Hit rate, average win/loss and profit factor are per sell fill, not per round trip | 02c | closed: `tests/unit/metrics/test_round_trips.py::test_d03_hit_rate_counts_fifo_round_trips_not_sell_fills`, `tests/unit/backtest/test_engine_execution.py::test_d03_backtest_hit_rate_is_per_fifo_round_trip` |
+| D04 | `--strategy X` keeps the config's params for another strategy and fails with `ConfigError` | 04a | closed: `tests/integration/cli/test_research_commands.py::test_d04_strategy_override_uses_its_own_params` |
+| D05 | `validate` takes 34 s for 5 symbols; engine does a label lookup per symbol per bar | 02c, 03a | closed: `tests/unit/backtest/test_engine_runs.py::test_d05_features_built_once_for_many_windows`, `tests/unit/validation/test_runner.py::test_d05_walk_forward_builds_one_backtester_per_parameter_set`, `tests/integration/validation/test_run_validation.py::test_d05_feature_builds_do_not_depend_on_the_window_count` |
+| D06 | `state show`, `halt`, `resume` create an empty database as a side effect | 03b | closed: `tests/unit/live/test_state.py::test_d06_read_modes_never_create_a_database`, `tests/integration/live/test_read_commands.py::test_d06_read_commands_never_create_a_database` |
+| D07 | `RiskEngine.on_equity` start-of-day logic is wrong (`_sod_date` set before the `None` check; `_last_equity` via `hasattr`) | 02d | closed: `tests/unit/risk/test_engine_monitoring.py::test_d07_first_day_start_of_day_is_the_initial_equity`, `::test_d07_new_day_starts_from_the_previous_days_last_equity` |
+| D08 | `kestrel init` copies configs through a repo-relative path; breaks from a wheel | 01 | closed: `tests/integration/e2e/test_wheel.py::test_d08_templates_ship_in_the_wheel_and_init_works_from_it`; CI `wheel via pipx` job on both OSes |
+| D09 | `kestrel report --run-id` is a stub; curve and trades are not persisted per run | 03c | closed: `tests/integration/cli/test_research_commands.py::test_d09_report_run_id_regenerates` |
+| D10 | `kestrel data check` builds a synthetic `DataService` instead of reading the real config | 04a | closed: `tests/integration/cli/test_data_commands.py::test_d10_data_check_reads_the_configured_cache` |
+| D11 | `CcxtAdapter.get_quote` timezone handling is wrong; CCXT positions report zero average cost | 02e | closed: quote half `tests/unit/execution/test_ccxt_adapter.py::test_d11_ccxt_quote_timestamp_is_utc`; cost-basis half resolved by design in 02e (spot venues report no cost basis, the state store carries it), pinned by `::test_positions_are_non_quote_balances_with_zero_cost_basis` |
+| D12 | `PtbTransport` calls `asyncio.run` per message; the bot is never started by `run` | 02f, 03b | closed: `tests/unit/notify/test_worker.py::test_d12_sends_never_block_the_caller`, `::test_d12_no_asyncio_run_in_notify`, `tests/integration/live/test_telegram_wiring.py::test_d12_serve_wires_the_telegram_bot` |
+| D13 | A halt set from the CLI or Telegram only sets a flag; the loop never flattens on seeing it | 03b | closed: `tests/integration/live/test_halts.py::test_d13_external_halt_flattens_on_the_next_cycle` |
+| D14 | 34 mypy errors, 385 ruff findings, 46 unformatted files | 01 | closed by gates: CI `Lint`, `Format`, `Type check` (3.11 and 3.12, Linux and Windows) and `scripts/checks/01.py` `ruff-check`, `ruff-format`, `mypy` |
+| D15 | No `uv.lock`, no `.secrets.baseline` (CI secrets step would fail), no Dockerfile or compose | 01, 04b | closed by gates: `scripts/checks/01.py` `pins` and `lock`, CI `Install (locked)`, `Secrets scan`, `dependencies` and `docker build` jobs |
+| D16 | README points at a spec path that does not exist (the spec is now at `docs/SPEC.md`) | 01 | closed by check: `scripts/checks/01.py` `docs` (README spec pointer resolves) |
+| D17 | `run` uses a bare loop; APScheduler wiring and weekly report are unreachable | 03b | closed: `tests/integration/live/test_scheduling.py::test_d17_one_scheduling_path` |
+| D18 | Backtest warm-up counts merged-calendar bars, not per-symbol history; late-listed symbols get NaN features silently | 02c | closed: `tests/unit/backtest/test_engine_runs.py::test_d18_warmup_counts_each_symbols_own_history` |
+| D19 | Slippage uses the fill bar's own volume, a mild lookahead | 02c | closed: `tests/unit/backtest/test_engine_execution.py::test_d19_fill_uses_previous_bar_volume` |
+| D20 | Equities gap detection is a weekend heuristic, not the exchange calendar | 02a | closed: `tests/unit/data/test_gaps.py::test_d20_equities_gaps_follow_the_nyse_calendar`, `::test_d20_bar_on_a_closed_day_is_reported_not_an_error` |
+| D21 | `LiveRunner` fetches bars from the adapter, bypassing the cached, validated data layer | 03b | closed: `tests/integration/live/test_data_layer.py::test_d21_live_bars_come_through_the_data_layer` |
+| D22 | `Decimal` at the execution boundary is partial; floats cross it in several places | 02e, 03b | closed: `tests/unit/execution/test_money.py::test_d22_execution_values_are_decimal_at_the_boundary` (and three more `test_d22_*` there), `tests/unit/live/test_state.py::test_d22_money_round_trips_as_decimal_text`, `tests/integration/live/test_decimal_boundary.py::test_d22_runner_keeps_decimals_at_the_boundary` |
+| D23 | Cache rewrites the whole file on every append; `empty_ohlcv` ignores its arguments | 02a | closed: `tests/unit/data/test_cache.py::test_d23_crash_between_write_and_rename_keeps_old_file_and_manifest`, `::test_d23_interrupted_year_split_loses_nothing_and_heals`, `::test_d23_empty_ohlcv_takes_no_arguments` |
+| D24 | Reports are not byte-identical across runs (`generated_at` inside validation and HTML) | 03a, 03c | closed: `tests/unit/validation/test_report.py::test_d24_payload_hash_ignores_generated_at`, `tests/unit/reporting/test_html.py::test_d24_report_byte_identical_renders`, `tests/integration/e2e/test_determinism.py::test_d24_two_validated_runs_give_identical_reports` |
+| D25 | Mock paper run in `cli.run` builds a price feed that refetches bars on every quote | 04a | closed: `tests/integration/cli/test_live_commands.py::test_d25_mock_feed_does_not_refetch` |
+| D26 | Log lines go to stdout, so `--json` output is not valid JSON (brief) | 04a | closed: `tests/integration/cli/test_json_output.py::test_d26_json_is_one_document` |
+| D27 | CI fails at its first step because `setup-uv` caching needs a committed `uv.lock` (brief) | 01 | closed by gates: CI `Install (locked)` on every job; `scripts/checks/01.py` `ci-workflow` refuses `setup-uv@v3` and `pins` requires the committed `uv.lock` |
+| D28 | `xs_rank` cannot be deep-copied (it stored the `lightgbm` module), so windowed re-runs fall back to `load_state`; the lookahead audit's recorder then keeps earlier runs' targets and reports a false lookahead (found by 04c, 2026-12-15) | orchestrator fix (PR #17); named test in 05 | closed: `tests/integration/strategies/test_xs_rank_training.py::test_d28_xs_rank_deep_copies_after_training`, `tests/unit/validation/test_lookahead.py::test_d28_recorder_clears_on_restore`, `tests/integration/validation/test_lookahead_audit.py::test_d28_xs_rank_passes_the_audit` |
+| D29 | `run_id_for`, the backtest result's config and the live store's config row used `model_dump(mode="json")`, which writes Windows paths with backslashes: the same config gave a different run id on Windows (found by the README PowerShell CI step, 2026-12-15) | orchestrator fix (PR #18); named test in 05 | closed: `tests/unit/core/test_config.py::test_d29_same_config_same_run_id_and_dump_with_windows_paths`, `tests/unit/live/test_runner_parts.py::test_d29_live_store_config_row_is_portable`; CI README PowerShell quickstart on Windows |
+| D30 | An `AdapterError` in step 5 after a fill persisted the step-1 (pre-trade) positions snapshot with that fill, a mixed state the spec forbids; the next cycle reported a false `reconcile_drift` (found by 05g) | orchestrator fix after 05g merges, with a named test | closed (PR #28): `tests/unit/live/test_d30_snapshot.py::test_d30_adapter_error_after_a_fill_persists_post_trade_positions`, `::test_d30_failed_reread_after_an_adapter_error_marks_the_snapshot_stale`, `::test_d30_failed_reread_after_a_halt_flatten_persists_post_trade_positions` |
+| D31 | `kestrel run --rehearse --strategy xs_rank` wrote model files into the project's `artifacts/models` instead of the rehearsal's temporary folder (found by 05g) | orchestrator fix after 05g merges, with a named test | closed (PR #28): `tests/integration/live/test_d31_rehearse_models.py::test_d31_rehearse_keeps_xs_rank_models_in_its_own_folder` |
+| D32 | `FeatureBuilder` never appended incrementally to a gap-filled frame (`allow_gaps`): the cached features lack the internal `filled` column, so every live window was rebuilt in full. Results were correct; only the speed-up was lost (found by 05b) | orchestrator fix (PR #30), test `test_d32_gap_filled_frames_are_appended_incrementally` | closed (PR #30): `tests/unit/features/test_builder.py::test_d32_gap_filled_frames_are_appended_incrementally` |
+| D33 | Six tests failed on both Windows CI legs, hidden while the coverage step was non-blocking: `canonical_json`, `RunConfig.to_yaml`, log lines and `config show --json` wrote paths with backslashes on Windows (the D29 family), the lock tests signalled the venv launcher instead of the lock holder, and the D29 test helper could not be built on Windows (found when the wave 5 gate switched the step on) | orchestrator fix (PR #29), four `test_d33_*` tests | closed (PR #29): `tests/unit/core/test_ledger.py::test_d33_canonical_json_writes_windows_paths_with_slashes`, `tests/unit/core/test_config.py::test_d33_to_yaml_writes_windows_paths_with_slashes`, `tests/unit/core/test_logsetup.py::test_d33_log_lines_write_paths_with_slashes_on_every_platform`, `tests/integration/cli/test_project_commands.py::test_d33_config_show_json_writes_paths_with_slashes`; the lock tests pass on both Windows legs |
+
+Every defect D01 to D33 is closed; none is deferred. Re-check: every `tests/...::test_...` named here exists in the suite on `develop` (`scripts/checks/06.py` verifies the release audit's copy of this list).
 
 A defect is **closed** only when a named test or check would fail if it came back. Otherwise it is
 **deferred**, with the reason (brief).
