@@ -4,16 +4,16 @@
 everything except `docs/SPEC.md`). Pre-flight facts: `docs/PREFLIGHT.md`. Decisions: `DECISIONS.md`.
 Plans: `plans/` (start at `plans/2026_11_11_00_master_index_and_execution_order.md`).
 
-Last updated: 2026-12-16 (wave 5 merged; CI gates on; D30 to D33 fix PRs #28 to #30 merging; plan 06 lane running)
+Last updated: 2026-12-16 (DONE: definition of done met on develop; final PR #32 open for the owner)
 
 ## Now
 
 | Field | Value |
 | --- | --- |
-| Wave | 5 gate closing, 6 running |
-| Plan | D30/D31 (PR #28), D33 (PR #29), D32 (`fix/d32_feature_append`, PR #30 next); 06 lane on `feat/06_release` |
-| Branch | `fix/d30_d31_live_runner`, `fix/d33_windows_portability`, `fix/d32_feature_append`, `feat/06_release` |
-| Next command | See "Resume steps" below. |
+| Wave | complete (1 to 6) |
+| Plan | none running |
+| Branch | `develop` (head is the final PR's head) |
+| Next command | Nothing for the agent. The owner reviews and merges PR #32 (develop into main), then follows `docs/OWNER_TODO.md` "Start a paper run". |
 
 ## Branch map
 
@@ -51,8 +51,10 @@ defect register and rules. It is not a plan and is not placed in a wave.
 | 4 | 04b packaging | `feat/04b_packaging_ci` | #15 | merged; checks/04b green on develop |
 | 4 | 04c docs | `feat/04c_docs` | #16 | merged; checks/04c green on develop |
 | 5 | 05 tests | 05-setup and `feat/05a` to `feat/05h` | #19 to #27 | all merged; 2 615 tests, 99.1% coverage, 100% on backtest/risk/validation; CI gates switched on |
-| 5 | fixes | `fix/d30_d31_live_runner`, `fix/d33_windows_portability`, `fix/d32_feature_append` | #28, #29, #30 | gated; merging after CI (D33 first: Windows legs) |
-| 6 | 06 release-ready | `feat/06_release` | - | lane running (CHANGELOG, audits, OWNER_TODO final form, checks/06) |
+| 5 | fixes | `fix/d30_d31_live_runner`, `fix/d33_windows_portability`, `fix/d32_feature_append` | #28, #29, #30 | merged; CI green on all 13 jobs |
+| 6 | 06 release-ready | `feat/06_release` | #31 | merged; checks/06 green on develop; no tag, no release, no publish |
+| verify | fresh-clone verifier findings | `fix/verifier_findings` | #33 | merged (D11 live cost basis; D15, D16, D27 as named tests; register and OWNER_TODO corrections) |
+| final | develop into main | `develop` | #32 | OPEN, left for the owner and the only open PR |
 
 ## Parked
 
@@ -67,23 +69,11 @@ defect register and rules. It is not a plan and is not placed in a wave.
 
 ## Resume steps (in order)
 
-Helpers: `docs/orchestration/merge_gate.sh pre|post <plan> [branch]` (secrets scan and a Python
-3.11 type check included), `docs/orchestration/open_pr.sh <plan> <branch> "<title>"`,
-`docs/orchestration/ci_wait.sh <pr | sha:COMMIT>`. Never pipe a gate or CI wait without
-`set -o pipefail`. Set `KESTREL_SCRATCH` to a scratch folder. Requests:
-`docs/orchestration/requests.md`.
-
-1. Merge PR #29 (D33) when CI is green (`ci_wait.sh 29` exit 0), then `merge_gate.sh post 05a`.
-2. Merge develop into `fix/d30_d31_live_runner` and `fix/d32_feature_append`, push; open PR #30
-   for D32; merge #28 then #30 when CI is green; post gates 05g and 05b.
-3. Apply the defect register Status column (every D01 to D33 closed with its named test or
-   check); BUILD_LOG lines for D30 to D33; re-run every `scripts/checks/*.py` on develop
-   (background timeout 2 h: the set takes about 40 minutes).
-4. Plan 06 lane (`feat/06_release`): review, gate (`merge_gate.sh pre 06 feat/06_release`),
-   PR, merge. No tag, no release, no publish.
-5. Full definition of done on develop (docs/BRIEF.md), develop CI dispatch green, then the final
-   PR from develop into main, left open and the only open PR; fresh-clone verification subagent;
-   STATUS pushed; closing message.
+The brief's run is complete. If anything is asked later:
+1. Read `docs/release/0.1.0.md` (the release audit) and `docs/OWNER_TODO.md`.
+2. Any change goes on a `fix/<topic>` branch from `develop`, through `merge_gate.sh pre <plan>`,
+   a PR into `develop`, `ci_wait.sh` exit 0, merge; PR #32 then updates by itself. Never push
+   `main`, never tag.
 
 ## Denied actions
 
@@ -98,7 +88,8 @@ backtest/risk/validation, the benchmark job. No step on the test path is non-blo
 
 ## Defect register status
 
-D01 to D29 each have a named test (wave 5) or a gate/check (D14, D15, D16, D27); mapping in
-master index section 8 (Status column added at the wave 5 gate). D30 and D31 (found by 05g) and
-D32 (found by 05b): fixed with named tests in PRs #28 and #30. D33 (six Windows-only failures
-hidden while the coverage step was non-blocking): fixed in PR #29.
+D01 to D33 are all closed; none is deferred. Each has the named test (or, for D14, the blocking
+lint and type gates) that fails if it comes back, in master index section 8's Status
+column; `scripts/checks/06.py` verifies every cited test exists. A fresh-clone verifier ran the
+definition of done and rated every cited test (2026-12-16); its findings were fixed in PR #33
+(DECISIONS.md, BUILD_LOG).
