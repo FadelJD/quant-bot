@@ -93,6 +93,7 @@ from kestrel.notify.base import Alert, ConsoleNotifier, Notifier, close_notifier
 from kestrel.risk.breach import BREACH_KINDS, BreachKind
 from kestrel.risk.engine import RiskEngine, session_tz_for
 from kestrel.strategies.base import (
+    STRATEGIES,
     BarContext,
     Fill,
     PositionView,
@@ -1444,7 +1445,8 @@ class LiveRunner:
         The mock broker fills at the close of the last closed bar of ``frames`` (close times from
         the market calendar, :class:`~kestrel.live.feed.CalendarPriceFeed`); the loop reads the
         same frames through ``DataService`` (an in-memory source and a temporary cache); the
-        state store, heartbeat and reports live in a temporary folder; alerts go to the console.
+        state store, heartbeat, reports and model files (a strategy's ``model_dir`` parameter is
+        set to ``<folder>/models``) live in a temporary folder; alerts go to the console.
         The adapter kind and notifier of ``cfg`` are ignored.
 
         Args:
@@ -1521,9 +1523,14 @@ class LiveRunner:
             )
             store = StateStore.open(root / "state" / "kestrel.db", config_key="rehearse")
             stack.callback(store.close)
+            params = dict(cfg.strategy.params)
+            strategy_cls = STRATEGIES.get(cfg.strategy.name)
+            if strategy_cls is not None and "model_dir" in strategy_cls.Params.model_fields:
+                # Model files (xs_rank's boosters) stay in the rehearsal's folder too.
+                params["model_dir"] = (root / "models").as_posix()
             strategy = build_strategy(
                 cfg.strategy.name,
-                cfg.strategy.params,
+                params,
                 timeframe=cfg.timeframe,
                 universe=cfg.universe,
             )
