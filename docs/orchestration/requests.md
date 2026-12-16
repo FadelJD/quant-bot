@@ -67,7 +67,7 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 03c | 03b (R3) | Scheduler calls the frozen `render_live_report(store, run_id, out_path, display_tz)` | passed to 03b (already in its notes) |
 | 03c | 03a / gate (R4) | Optional Monte Carlo quantiles in the frozen validation schema | declined: the frozen schema stays; the panel already shows p05 and median drawdown |
 | 03c | 04c (R5) | Document `metrics.json` schema 2, the report sections and `kestrel report` | passed to 04c |
-| 03c | orchestrator | Re-render `docs/img/report_*.png` after 03a merges: `uv run python scripts/checks/03c.py --screenshots` | open (wave 3 gate) |
+| 03c | orchestrator | Re-render `docs/img/report_*.png` after 03a merges: `uv run python scripts/checks/03c.py --screenshots` | applied f4825d8 |
 | 03b | 01→04b `scripts/rehearse_check.py` | Build the data service with `purpose="live"` and pass `data=service` to `LiveRunner` (stops smoke writing `data/cache/` into the checkout; rehearsals 27 s to 16 s) | applied (after #12) |
 | 03b | 04a `cli.py` | Read-only store opens for `state show`, `halt`, `resume` (D06); `halt` uses `request_halt`; `resume` requires `--reason` and uses `resume_halt`; `run` passes `data=DataService(..., purpose="live")`, uses `build_adapter`, calls `run_forever(secrets=...)`; `run --rehearse` calls `LiveRunner.rehearse`; new `state export` | passed to 04a |
 | 03b | 04c `docs/runbook.md` | Heartbeat health check, lock file, SIGTERM, halt timing | passed to 04c |
@@ -95,9 +95,9 @@ owner's merge, or passes it to the owning lane's brief when that lane has not ru
 | 04c | orchestrator | Re-run `checks/04c.py` on develop after both merges | done (post-gate after #16: pass) |
 | 05a | orchestrator `tests/conftest.py` / pyproject | `pytest --cov` undercounts `kestrel/errors.py` (69% vs 100%) and `kestrel/__init__.py`: the ini `filterwarnings` entry imports `kestrel.errors` before pytest-cov starts | applied: filter moved to `tests/conftest.py`; `errors.py` and `__init__.py` now read 100% under `pytest --cov` |
 | 05a | 05g | Named test for D29's live half: the live store's config row equals `cfg.portable_dump()` | passed to 05g (sent to the running lane) |
-| 05d | 04b→orchestrator `docs/CONTRACTS.md` | Risk section: buys scaled to fit the gross when a dust sell is dropped; `load_state` refuses a malformed state whole as `ValueError`; non-finite equity raises `DataError` | open (wave 5 gate) |
+| 05d | 04b→orchestrator `docs/CONTRACTS.md` | Risk section: buys scaled to fit the gross when a dust sell is dropped; `load_state` refuses a malformed state whole as `ValueError`; non-finite equity raises `DataError` | applied (wave 5 gate) |
 | 05d | 05g | A NaN broker equity now stops the live runner at start with `DataError` | noted (05g's tests run against merged develop) |
 | 05e | orchestrator | Integration tier ~150 s serial (the spec's three named validation tests); trim quick-mode halves? | declined: the spec's named tests stay whole; measured with `-n auto` at the wave 5 gate |
-| 05h | 05-setup→orchestrator `tests/helpers/data.py` | `synthetic_ohlcv` fails when `start` is a string: convert with `to_utc` (or fix `tests/README.md`) | open (wave 5 gate) |
+| 05h | 05-setup→orchestrator `tests/helpers/data.py` | `synthetic_ohlcv` fails when `start` is a string: convert with `to_utc` (or fix `tests/README.md`) | applied (wave 5 gate; test `test_make_synthetic_ohlcv_takes_a_string_start`) |
 | 05h | 03b→orchestrator `live/state.py` | Optional: wrap raw `sqlite3.DatabaseError` in `ConfigError` at the source | declined: optional; the doctor now reports it (05h fix 7631c05) |
 | orchestrator | `tests/conftest.py` | Per-worker session working folder: module fixtures wrote `data/` into the checkout and raced under xdist (found gating 05c) | applied (3823ac9) |

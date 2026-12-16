@@ -93,6 +93,14 @@ def test_make_synthetic_ohlcv_is_seeded_and_canonical(make_synthetic_ohlcv: Any)
     assert str(first.index.tz) == "UTC"
 
 
+def test_make_synthetic_ohlcv_takes_a_string_start(make_synthetic_ohlcv: Any) -> None:
+    # 05h request: a bare ISO date means midnight UTC, the same as the aware datetime.
+    from_text = make_synthetic_ohlcv(seed=3, n=5, start="2024-03-01")
+    from_dt = make_synthetic_ohlcv(seed=3, n=5, start=datetime(2024, 3, 1, tzinfo=UTC))
+    assert from_text.index[0] == pd.Timestamp("2024-03-01", tz="UTC")
+    assert from_text.equals(from_dt)
+
+
 def test_make_synthetic_frames_gives_one_frame_per_symbol(make_synthetic_frames: Any) -> None:
     frames = make_synthetic_frames(["A/USDT", "B/USDT"], n=20)
     assert sorted(frames) == ["A/USDT", "B/USDT"]

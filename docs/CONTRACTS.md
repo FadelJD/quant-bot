@@ -651,6 +651,17 @@ rounding → minimum notional → `max_orders_per_bar`. `LimitReport.rows` / `ex
 symbol, raw target, sized weight, final weight and the rule that changed it. A resume re-arms
 limits that are still breached.
 
+Added by 05d (wave 5):
+- A sell below the minimum notional is dropped and its holding reported as dust. When dropping it
+  would leave the gross above `max_gross_exposure`, the buys of that bar are scaled down pro rata
+  so the gross limit still holds.
+- `load_state` refuses a malformed state whole: any missing, mistyped or non-finite field, an
+  unknown breach kind or a wrong `schema_version` raises `ValueError`, and the engine is left as
+  it was (no partial load).
+- A non-finite equity raises `kestrel.errors.DataError`: `initial_equity` in the constructor, and
+  `equity` in `on_equity` and `record_equity` (the state is left untouched). In the live
+  runner a NaN broker equity therefore stops the run at start.
+
 ### Market adapter (`kestrel.execution.protocol`)
 
 Added by 02e (wave 2): safety helpers `assert_ccxt_sandbox`, `assert_alpaca_client`,

@@ -87,12 +87,16 @@ def synthetic_ohlcv(
         drift: Annualised drift of log returns.
         vol: Annualised volatility of log returns.
         n: Number of bars.
-        **kwargs: Passed through: ``start`` (aware datetime, default 2022-01-01 UTC),
-            ``timeframe``, ``symbol``, ``market``, ``start_price``, ``regime_length``, ``volume``.
+        **kwargs: Passed through: ``start`` (default 2022-01-01 UTC; anything :func:`to_utc`
+            takes, so ``"2024-03-01"`` works too), ``timeframe``, ``symbol``, ``market``,
+            ``start_price``, ``regime_length``, ``volume``.
 
     Returns:
         A canonical frame: UTC ``ts`` index of bar open times, OHLCV and meta columns.
     """
+    start = kwargs.get("start")
+    if isinstance(start, str | date):
+        kwargs["start"] = to_utc(start).to_pydatetime()
     return make_synthetic_ohlcv(seed, drift, vol, n, **kwargs)
 
 
